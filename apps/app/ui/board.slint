@@ -1,7 +1,7 @@
 // Bảng tin 12 cột: khu tin kéo để dời, kéo góc để đổi cỡ (T4, T12).
 // Toạ độ trong ô lưới; Rust (`board.rs`) áp độ lệch, kẹp trong 12 cột và đẩy khu bị đè xuống.
 
-import { Theme } from "theme.slint";
+import { Theme, Metrics } from "theme.slint";
 import { Icon, IconButton, Surface } from "components.slint";
 
 export struct PanelData {
@@ -28,8 +28,8 @@ export component Board inherits Rectangle {
     callback rename(int, string);
     callback cycle-topic(int);
 
-    property <length> gap: 14px;
-    property <length> row-h: 112px;
+    property <length> gap: Metrics.board-gap;
+    property <length> row-h: Metrics.board-row-height;
     property <length> col-w: (root.width - 11 * root.gap) / 12;
     property <length> step-x: root.col-w + root.gap;
     property <length> step-y: root.row-h + root.gap;
@@ -60,8 +60,8 @@ export component Board inherits Rectangle {
         y: (root.resizing ? root.cur.y : max(root.cur.y + root.cdy, 0)) * root.step-y;
         width: (root.resizing ? clamp(root.cur.w + root.cdx, 2, 12 - root.cur.x) : root.cur.w) * root.step-x - root.gap;
         height: (root.resizing ? max(root.cur.h + root.cdy, 1) : root.cur.h) * root.step-y - root.gap;
-        border-radius: 14px;
-        border-width: 2px;
+        border-radius: Metrics.radius-lg;
+        border-width: Metrics.space-2xs;
         border-color: Theme.accent;
         background: Theme.accent-soft;
     }
@@ -78,11 +78,11 @@ export component Board inherits Rectangle {
         clip: true;
 
         VerticalLayout {
-            padding: 14px;
-            spacing: 8px;
+            padding: Metrics.space-md;
+            spacing: Metrics.space-sm;
             // Đầu khu: kéo để dời.
             Rectangle {
-                height: 28px;
+                height: Metrics.control-sm;
                 head-ta := TouchArea {
                     mouse-cursor: move;
                     pointer-event(e) => {
@@ -101,11 +101,11 @@ export component Board inherits Rectangle {
                     }
                 }
                 HorizontalLayout {
-                    spacing: 8px;
+                    spacing: Metrics.space-sm;
                     if !root.editing : Text {
                         text: p.title;
                         color: Theme.text;
-                        font-size: 14px;
+                        font-size: Metrics.font-body;
                         font-weight: 700;
                         vertical-alignment: center;
                         overflow: elide;
@@ -113,19 +113,19 @@ export component Board inherits Rectangle {
                     }
                     if root.editing : Rectangle {
                         horizontal-stretch: 1;
-                        border-radius: 6px;
+                        border-radius: Metrics.radius-sm;
                         border-width: 1px;
                         border-color: title-input.has-focus ? Theme.accent : Theme.line;
                         background: Theme.bg-alt;
                         HorizontalLayout {
-                            padding-left: 8px;
-                            padding-right: 8px;
-                            spacing: 6px;
+                            padding-left: Metrics.space-sm;
+                            padding-right: Metrics.space-sm;
+                            spacing: Metrics.space-sm;
                             Icon {
                                 y: (parent.height - self.height) / 2;
                                 source: @image-url("icons/pencil.svg");
-                                width: 14px;
-                                height: 14px;
+                                width: Metrics.icon-sm;
+                                height: Metrics.icon-sm;
                                 tint: Theme.muted;
                             }
                             title-input := TextInput {
@@ -143,24 +143,24 @@ export component Board inherits Rectangle {
                     }
                     // Chủ đề của khu; khi chỉnh màn hình bấm để đổi.
                     Rectangle {
-                        width: topic-text.preferred-width + 30px;
-                        border-radius: 14px;
+                        width: chip.preferred-width;
+                        border-radius: Metrics.radius-lg;
                         background: Theme.accent-soft;
-                        HorizontalLayout {
-                            padding-left: 8px;
-                            padding-right: 10px;
-                            spacing: 4px;
+                        chip := HorizontalLayout {
+                            padding-left: Metrics.space-sm;
+                            padding-right: Metrics.space-sm;
+                            spacing: Metrics.space-xs;
                             Icon {
                                 y: (parent.height - self.height) / 2;
                                 source: @image-url("icons/tag.svg");
-                                width: 12px;
-                                height: 12px;
+                                width: Metrics.icon-xs;
+                                height: Metrics.icon-xs;
                                 tint: Theme.accent;
                             }
-                            topic-text := Text {
+                            Text {
                                 text: p.topic;
                                 color: Theme.accent;
-                                font-size: 12px;
+                                font-size: Metrics.font-sm;
                                 vertical-alignment: center;
                             }
                         }
@@ -172,8 +172,8 @@ export component Board inherits Rectangle {
                     Icon {
                         y: (parent.height - self.height) / 2;
                         source: @image-url("icons/move.svg");
-                        width: 16px;
-                        height: 16px;
+                        width: Metrics.icon-md;
+                        height: Metrics.icon-md;
                         tint: head-ta.has-hover ? Theme.accent : Theme.muted;
                     }
                 }
@@ -181,31 +181,31 @@ export component Board inherits Rectangle {
             for item in p.items : Text {
                 text: "• " + item;
                 color: Theme.text;
-                font-size: 13px;
+                font-size: Metrics.font-md;
                 overflow: elide;
-                height: 22px;
+                height: Metrics.control-xs;
                 vertical-alignment: center;
             }
             if p.items.length == 0 : Text {
                 text: "Chưa có bài thuộc chủ đề này";
                 color: Theme.muted;
-                font-size: 13px;
+                font-size: Metrics.font-md;
             }
             Rectangle { vertical-stretch: 1; }
         }
 
         // Góc dưới phải: kéo để đổi cỡ.
         Rectangle {
-            x: parent.width - self.width - 4px;
-            y: parent.height - self.height - 4px;
-            width: 22px;
-            height: 22px;
-            border-radius: 6px;
+            x: parent.width - self.width - Metrics.space-xs;
+            y: parent.height - self.height - Metrics.space-xs;
+            width: Metrics.control-xs;
+            height: Metrics.control-xs;
+            border-radius: Metrics.radius-sm;
             background: size-ta.has-hover ? Theme.accent-soft : transparent;
             Icon {
                 source: @image-url("icons/resize.svg");
-                width: 14px;
-                height: 14px;
+                width: Metrics.icon-sm;
+                height: Metrics.icon-sm;
                 tint: size-ta.has-hover ? Theme.accent : Theme.muted;
             }
             size-ta := TouchArea {
@@ -235,14 +235,14 @@ export component CategoryView inherits VerticalLayout {
     in-out property <int> current: 0;
     callback drag(int /* page */, int /* index */, bool, int, int);
 
-    padding: 24px;
-    spacing: 16px;
+    padding: Metrics.space-2xl;
+    spacing: Metrics.space-lg;
     HorizontalLayout {
-        spacing: 10px;
+        spacing: Metrics.space-sm;
         Text {
             text: root.pages[root.current].title;
             color: Theme.text;
-            font-size: 20px;
+            font-size: Metrics.font-2xl;
             font-weight: 700;
             vertical-alignment: center;
             horizontal-stretch: 1;

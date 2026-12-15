@@ -1,7 +1,7 @@
 // Cửa sổ chính (tiến trình `app`). Bố cục theo mockup Newsic: thanh trên, thanh bên trái,
 // nội dung tin ở giữa, "Đang phát" bên phải, thanh phát nhạc ở dưới.
 
-import { Theme, ThemeMode, SurfaceStyle } from "theme.slint";
+import { Theme, Metrics, ThemeMode, SurfaceStyle } from "theme.slint";
 import { Article, Track, Icon, IconButton, Surface, NavItem, SectionLabel, Placeholder, ArticleCard, Choice, NewsList, ComingSoon } from "components.slint";
 import { LibraryView, QueuePopover } from "music.slint";
 import { PanelData, PageData, CategoryView } from "board.slint";
@@ -12,29 +12,29 @@ export { Theme, ThemeMode, SurfaceStyle, Article, Track, PanelData, PageData, So
 // Thanh kéo dùng cho tua bài và âm lượng.
 component Seek inherits Rectangle {
     in-out property <float> value;
-    height: 16px;
+    height: Metrics.seek-height;
     Rectangle {
         y: (parent.height - self.height) / 2;
-        height: 4px;
-        border-radius: 2px;
+        height: Metrics.seek-track;
+        border-radius: Metrics.radius-2xs;
         background: Theme.line;
     }
     Rectangle {
         x: 0;
         y: (parent.height - self.height) / 2;
         width: root.width * root.value;
-        height: 4px;
-        border-radius: 2px;
+        height: Metrics.seek-track;
+        border-radius: Metrics.radius-2xs;
         background: Theme.accent;
     }
     Rectangle {
         x: root.width * root.value - self.width / 2;
         y: (parent.height - self.height) / 2;
-        width: 14px;
-        height: 14px;
-        border-radius: 7px;
+        width: Metrics.seek-knob;
+        height: Metrics.seek-knob;
+        border-radius: self.width / 2;
         background: Theme.accent;
-        border-width: 2px;
+        border-width: Metrics.space-2xs;
         border-color: Theme.bg-alt;
     }
     TouchArea {
@@ -61,12 +61,13 @@ export component MainWindow inherits Window {
     title: "Newsic";
     // Tự vẽ thanh tiêu đề để nền phủ hết cửa sổ (kéo, phóng to, thu nhỏ, đóng ở thanh trên).
     no-frame: true;
+    // Cỡ cửa sổ mặc định và tối thiểu: ngoại lệ được ghi px (spec "Giao diện co giãn").
     preferred-width: 1280px;
     preferred-height: 760px;
     min-width: 1080px;
     min-height: 660px;
     background: Theme.bg;
-    default-font-size: 14px;
+    default-font-size: Metrics.font-body;
 
     in property <Article> hero;
     in property <[Article]> articles;
@@ -95,6 +96,11 @@ export component MainWindow inherits Window {
     in-out property <int> fetch-minutes: 15;
 
     in-out property <int> nav: 0;
+    // Cửa sổ hẹp: thanh bên chỉ còn biểu tượng (spec "Giao diện co giãn").
+    // Gán trong `changed width`, không dùng binding: binding theo cỡ cửa sổ sẽ thành vòng lặp với layout.
+    out property <bool> compact-nav: false;
+    init => { root.compact-nav = root.width < Metrics.sidebar-collapse-below; }
+    changed width => { root.compact-nav = root.width < Metrics.sidebar-collapse-below; }
     // Trang trước khi mở cài đặt (nav 9), để nút "Quay lại" trở về.
     property <int> nav-before-settings: 0;
     in-out property <bool> playing: true;
@@ -170,7 +176,7 @@ export component MainWindow inherits Window {
     VerticalLayout {
         // Thanh trên
         Rectangle {
-            height: 64px;
+            height: Metrics.titlebar-height;
             background: Theme.panel;
             // Kéo vùng trống để dời cửa sổ, nhấn đúp để phóng to.
             TouchArea {
@@ -182,41 +188,42 @@ export component MainWindow inherits Window {
                 double-clicked => { root.toggle-maximize(); }
             }
             HorizontalLayout {
-                padding-left: 20px;
-                padding-right: 16px;
-                spacing: 12px;
+                padding-left: Metrics.space-xl;
+                padding-right: Metrics.space-lg;
+                spacing: Metrics.space-md;
                 HorizontalLayout {
-                    width: 220px;
-                    spacing: 10px;
+                    // Thu gọn: chỉ còn biểu tượng, thẳng cột với biểu tượng ở thanh bên.
+                    width: root.compact-nav ? Metrics.sidebar-collapsed-width - Metrics.space-xl : Metrics.brand-width;
+                    spacing: Metrics.space-sm;
                     alignment: start;
                     Icon {
                         y: (parent.height - self.height) / 2;
                         source: @image-url("icons/news.svg");
-                        width: 24px;
-                        height: 24px;
+                        width: Metrics.icon-2xl;
+                        height: Metrics.icon-2xl;
                     }
-                    Text {
+                    if !root.compact-nav : Text {
                         text: "Newsic";
                         color: Theme.text;
-                        font-size: 20px;
+                        font-size: Metrics.font-2xl;
                         font-weight: 700;
                         vertical-alignment: center;
                     }
                 }
                 Surface {
                     y: (parent.height - self.height) / 2;
-                    height: 40px;
-                    max-width: 440px;
-                    radius: 10px;
+                    height: Metrics.control-xl;
+                    max-width: Metrics.search-max-width;
+                    radius: Metrics.radius-md;
                     HorizontalLayout {
-                        padding-left: 12px;
-                        padding-right: 12px;
-                        spacing: 8px;
+                        padding-left: Metrics.space-md;
+                        padding-right: Metrics.space-md;
+                        spacing: Metrics.space-sm;
                         Icon {
                             y: (parent.height - self.height) / 2;
                             source: @image-url("icons/search.svg");
-                            width: 18px;
-                            height: 18px;
+                            width: Metrics.icon-lg;
+                            height: Metrics.icon-lg;
                             tint: Theme.muted;
                         }
                         Rectangle {
@@ -238,10 +245,10 @@ export component MainWindow inherits Window {
                 if root.error-text != "" : Text {
                     text: root.error-text;
                     color: #D64545;
-                    font-size: 12px;
+                    font-size: Metrics.font-sm;
                     vertical-alignment: center;
                     overflow: elide;
-                    max-width: 320px;
+                    max-width: Metrics.status-max-width;
                 }
                 Rectangle { horizontal-stretch: 1; }
                 IconButton {
@@ -257,29 +264,29 @@ export component MainWindow inherits Window {
                     icon: @image-url("icons/gear.svg");
                     clicked => { root.open-settings(); }
                 }
-                Rectangle { width: 8px; }
+                Rectangle { width: Metrics.space-sm; }
                 IconButton {
                     y: (parent.height - self.height) / 2;
                     icon: @image-url("icons/win-min.svg");
-                    size: 34px;
+                    size: Metrics.control-lg;
                     clicked => { root.minimize-window(); }
                 }
                 IconButton {
                     y: (parent.height - self.height) / 2;
                     icon: root.maximized ? @image-url("icons/win-restore.svg") : @image-url("icons/win-max.svg");
-                    size: 34px;
+                    size: Metrics.control-lg;
                     clicked => { root.toggle-maximize(); }
                 }
                 Rectangle {
                     y: (parent.height - self.height) / 2;
-                    width: 34px;
-                    height: 34px;
-                    border-radius: 17px;
+                    width: Metrics.control-lg;
+                    height: Metrics.control-lg;
+                    border-radius: self.height / 2;
                     background: close-ta.has-hover ? #E5484D : transparent;
                     Icon {
                         source: @image-url("icons/close.svg");
-                        width: 18px;
-                        height: 18px;
+                        width: Metrics.icon-lg;
+                        height: Metrics.icon-lg;
                         tint: close-ta.has-hover ? #FFFFFF : Theme.text;
                     }
                     close-ta := TouchArea {
@@ -295,74 +302,83 @@ export component MainWindow inherits Window {
 
             // Thanh bên trái
             Rectangle {
-                width: 248px;
+                width: root.compact-nav ? Metrics.sidebar-collapsed-width : Metrics.sidebar-width;
                 background: Theme.panel;
                 VerticalLayout {
-                    padding: 16px;
-                    spacing: 4px;
-                    SectionLabel { text: "TIN TỨC"; }
+                    padding: root.compact-nav ? Metrics.space-sm : Metrics.space-lg;
+                    spacing: Metrics.space-xs;
+                    if !root.compact-nav : SectionLabel { text: "TIN TỨC"; }
                     NavItem {
+                        compact: root.compact-nav;
                         icon: @image-url("icons/news.svg");
                         label: "Dành cho bạn";
                         active: root.nav == 0;
                         clicked => { root.nav = 0; }
                     }
                     NavItem {
+                        compact: root.compact-nav;
                         icon: @image-url("icons/flame.svg");
                         label: "Tin mới";
                         active: root.nav == 1;
                         clicked => { root.nav = 1; }
                     }
                     NavItem {
+                        compact: root.compact-nav;
                         icon: @image-url("icons/grid.svg");
                         label: "Chuyên mục";
                         active: root.nav == 2;
                         clicked => { root.nav = 2; }
                     }
-                    Rectangle { height: 14px; }
-                    SectionLabel { text: "ÂM NHẠC"; }
+                    Rectangle { height: Metrics.space-md; }
+                    if !root.compact-nav : SectionLabel { text: "ÂM NHẠC"; }
                     NavItem {
+                        compact: root.compact-nav;
                         icon: @image-url("icons/music.svg");
                         label: "Thư viện";
                         active: root.nav == 3;
                         clicked => { root.nav = 3; }
                     }
                     NavItem {
+                        compact: root.compact-nav;
                         icon: @image-url("icons/heart.svg");
                         label: "Bài đã thích";
                         active: root.nav == 4;
                         clicked => { root.nav = 4; }
                     }
                     NavItem {
+                        compact: root.compact-nav;
                         icon: @image-url("icons/clock.svg");
                         label: "Nghe gần đây";
                         active: root.nav == 5;
                         clicked => { root.nav = 5; }
                     }
                     NavItem {
+                        compact: root.compact-nav;
                         icon: @image-url("icons/trending.svg");
                         label: "Nghe nhiều nhất";
                         active: root.nav == 6;
                         clicked => { root.nav = 6; }
                     }
                     NavItem {
+                        compact: root.compact-nav;
                         icon: @image-url("icons/playlist.svg");
                         label: "Playlist của tôi";
                         active: root.nav == 7;
                         clicked => { root.nav = 7; }
                     }
-                    for name in root.playlists : HorizontalLayout {
-                        padding-left: 44px;
-                        height: 24px;
+                    for name in (root.compact-nav ? [] : root.playlists) : HorizontalLayout {
+                        padding-left: Metrics.nav-indent;
+                        height: Metrics.icon-2xl;
                         Text {
                             text: name;
                             color: Theme.muted;
-                            font-size: 13px;
+                            font-size: Metrics.font-md;
                             vertical-alignment: center;
                         }
                     }
                     Rectangle { vertical-stretch: 1; }
                     NavItem {
+                        compact: root.compact-nav;
                         icon: @image-url("icons/gear.svg");
                         label: "Cài đặt";
                         clicked => { root.open-settings(); }
@@ -405,27 +421,27 @@ export component MainWindow inherits Window {
             }
             if root.nav == 0 : VerticalLayout {
                 horizontal-stretch: 1;
-                padding: 24px;
-                spacing: 16px;
+                padding: Metrics.space-2xl;
+                spacing: Metrics.space-lg;
                 SectionLabel {
                     text: "TIN NỔI BẬT HÔM NAY";
-                    font-size: 15px;
+                    font-size: Metrics.font-lg;
                     color: Theme.text;
                 }
                 Surface {
-                    min-height: 200px;
+                    min-height: Metrics.hero-min-height;
                     vertical-stretch: 3;
                     HorizontalLayout {
-                        padding: 22px;
-                        spacing: 22px;
+                        padding: Metrics.space-xl;
+                        spacing: Metrics.space-xl;
                         VerticalLayout {
                             horizontal-stretch: 1;
-                            spacing: 10px;
+                            spacing: Metrics.space-sm;
                             alignment: start;
                             Text {
                                 text: root.hero.title;
                                 color: Theme.text;
-                                font-size: 22px;
+                                font-size: Metrics.font-3xl;
                                 font-weight: 700;
                                 wrap: word-wrap;
                             }
@@ -433,13 +449,13 @@ export component MainWindow inherits Window {
                                 text: root.hero.category + " · " + root.hero.meta;
                                 color: Theme.muted;
                             }
-                            Rectangle { height: 8px; }
+                            Rectangle { height: Metrics.space-sm; }
                             HorizontalLayout {
                                 alignment: start;
                                 Rectangle {
-                                    width: 112px;
-                                    height: 38px;
-                                    border-radius: 9px;
+                                    width: Metrics.hero-button-width;
+                                    height: Metrics.nav-item;
+                                    border-radius: Metrics.radius-sm;
                                     background: read-ta.has-hover ? Theme.accent.darker(10%) : Theme.accent;
                                     Text {
                                         text: "Đọc bài";
@@ -462,8 +478,8 @@ export component MainWindow inherits Window {
                 }
                 HorizontalLayout {
                     vertical-stretch: 2;
-                    min-height: 200px;
-                    spacing: 16px;
+                    min-height: Metrics.hero-min-height;
+                    spacing: Metrics.space-lg;
                     for a in root.articles : ArticleCard {
                         // Cùng chiều rộng gốc để 3 thẻ rộng đều, không theo độ dài tiêu đề.
                         preferred-width: 1px;
@@ -484,6 +500,7 @@ export component MainWindow inherits Window {
         }
 
         if root.nav == 9 : SettingsView {
+            compact: root.compact-nav;
             vertical-stretch: 1;
             sources: root.sources;
             pages: root.pages;
@@ -509,23 +526,23 @@ export component MainWindow inherits Window {
 
         // Thanh phát nhạc
         Rectangle {
-            height: 84px;
+            height: Metrics.playerbar-height;
             background: Theme.panel;
             Divider { y: 0; }
             HorizontalLayout {
-                padding-left: 20px;
-                padding-right: 20px;
-                spacing: 16px;
+                padding-left: Metrics.space-xl;
+                padding-right: Metrics.space-xl;
+                spacing: Metrics.space-lg;
                 HorizontalLayout {
-                    width: 260px;
-                    spacing: 12px;
+                    width: Metrics.player-side-width;
+                    spacing: Metrics.space-md;
                     alignment: start;
                     Placeholder {
                         y: (parent.height - self.height) / 2;
                         tone: root.now-playing.tone;
                         icon: @image-url("icons/music.svg");
-                        width: 52px;
-                        height: 52px;
+                        width: Metrics.cover-md;
+                        height: Metrics.cover-md;
                     }
                     VerticalLayout {
                         alignment: center;
@@ -538,7 +555,7 @@ export component MainWindow inherits Window {
                         Text {
                             text: root.now-playing.artist;
                             color: Theme.muted;
-                            font-size: 12px;
+                            font-size: Metrics.font-sm;
                             overflow: elide;
                         }
                     }
@@ -546,10 +563,10 @@ export component MainWindow inherits Window {
                 VerticalLayout {
                     horizontal-stretch: 1;
                     alignment: center;
-                    spacing: 4px;
+                    spacing: Metrics.space-xs;
                     HorizontalLayout {
                         alignment: center;
-                        spacing: 14px;
+                        spacing: Metrics.space-md;
                         IconButton {
                             y: (parent.height - self.height) / 2;
                             icon: @image-url("icons/shuffle.svg");
@@ -561,9 +578,9 @@ export component MainWindow inherits Window {
                             icon: @image-url("icons/prev.svg");
                         }
                         Rectangle {
-                            width: 42px;
-                            height: 42px;
-                            border-radius: 21px;
+                            width: Metrics.play-button;
+                            height: Metrics.play-button;
+                            border-radius: self.height / 2;
                             background: play-ta.has-hover ? Theme.accent.darker(10%) : Theme.accent;
                             Icon {
                                 source: root.playing ? @image-url("icons/pause.svg") : @image-url("icons/play.svg");
@@ -578,11 +595,11 @@ export component MainWindow inherits Window {
                             y: (parent.height - self.height) / 2;
                             icon: @image-url("icons/next.svg");
                         }
-                        // Cùng cỡ 36px và căn giữa theo chiều dọc như trộn bài, trước, sau.
+                        // Cùng cỡ `control-lg` và căn giữa theo chiều dọc như trộn bài, trước, sau.
                         Rectangle {
                             y: (parent.height - self.height) / 2;
-                            width: 36px;
-                            height: 36px;
+                            width: Metrics.control-lg;
+                            height: Metrics.control-lg;
                             IconButton {
                                 icon: @image-url("icons/repeat.svg");
                                 tint: root.repeat-mode == 0 ? Theme.muted : Theme.accent;
@@ -590,27 +607,27 @@ export component MainWindow inherits Window {
                             }
                             // Huy hiệu "1": lặp một bài; không có huy hiệu: lặp cả danh sách.
                             if root.repeat-mode == 2 : Rectangle {
-                                x: 22px;
-                                y: 2px;
-                                width: 13px;
-                                height: 13px;
-                                border-radius: 6.5px;
+                                x: parent.width - self.width;
+                                y: 0;
+                                width: Metrics.badge;
+                                height: Metrics.badge;
+                                border-radius: self.height / 2;
                                 background: Theme.accent;
                                 Text {
                                     text: "1";
                                     color: Theme.on-accent;
-                                    font-size: 9px;
+                                    font-size: Metrics.font-2xs;
                                     font-weight: 700;
                                 }
                             }
                         }
                     }
                     HorizontalLayout {
-                        spacing: 10px;
+                        spacing: Metrics.space-sm;
                         Text {
                             text: root.clock(root.progress * root.duration-secs);
                             color: Theme.muted;
-                            font-size: 12px;
+                            font-size: Metrics.font-sm;
                             vertical-alignment: center;
                         }
                         Seek {
@@ -620,14 +637,14 @@ export component MainWindow inherits Window {
                         Text {
                             text: root.clock(root.duration-secs);
                             color: Theme.muted;
-                            font-size: 12px;
+                            font-size: Metrics.font-sm;
                             vertical-alignment: center;
                         }
                     }
                 }
                 HorizontalLayout {
-                    width: 200px;
-                    spacing: 8px;
+                    width: Metrics.player-side-width;
+                    spacing: Metrics.space-sm;
                     alignment: end;
                     Icon {
                         y: (parent.height - self.height) / 2;
@@ -636,7 +653,7 @@ export component MainWindow inherits Window {
                     }
                     Seek {
                         y: (parent.height - self.height) / 2;
-                        width: 110px;
+                        width: Metrics.volume-width;
                         value <=> root.volume;
                     }
                     IconButton {
@@ -655,8 +672,9 @@ export component MainWindow inherits Window {
         clicked => { root.queue-open = false; }
     }
     if root.queue-open : QueuePopover {
-        x: root.width - self.width - 16px;
-        y: root.height - 84px - self.height - 8px + (self.shown ? 0 : 48px);
+        width: min(Metrics.popover-width, root.width - 2 * Metrics.space-lg);
+        x: root.width - self.width - Metrics.space-lg;
+        y: root.height - Metrics.playerbar-height - self.height - Metrics.space-sm + (self.shown ? 0 : Metrics.popover-slide);
         animate y { duration: 260ms; easing: ease-out; }
         now-playing: root.now-playing;
         playing: root.playing;
@@ -666,7 +684,7 @@ export component MainWindow inherits Window {
 
     // Mép cửa sổ: kéo để đổi cỡ (không viền nên tự làm). Ẩn khi phóng to.
     if !root.maximized : Rectangle {
-        property <length> e: 5px;
+        property <length> e: Metrics.resize-edge;
         for d in [
             { x: e, y: 0, w: root.width - 2 * e, h: e, dir: 0, cur: MouseCursor.ns-resize },
             { x: root.width - e, y: 0, w: e, h: e, dir: 1, cur: MouseCursor.nesw-resize },
