@@ -1,7 +1,7 @@
 // Cửa sổ chính (tiến trình `app`). Bố cục theo mockup Newsic: thanh trên, thanh bên trái,
 // nội dung tin ở giữa, "Đang phát" bên phải, thanh phát nhạc ở dưới.
 
-import { Theme, Metrics, ThemeMode, SurfaceStyle } from "theme.slint";
+import { Theme, Metrics, Motion, ThemeMode, SurfaceStyle } from "theme.slint";
 import { Article, Track, Icon, IconButton, Surface, NavItem, SectionLabel, Placeholder, ArticleCard, Choice, NewsList, ComingSoon } from "components.slint";
 import { LibraryView, QueuePopover } from "music.slint";
 import { PanelData, PageData, CategoryView } from "board.slint";
@@ -57,6 +57,8 @@ component Divider inherits Rectangle {
     height: 1px;
     background: Theme.line;
 }
+
+export enum WindowAction { none, maximize, minimize, close }
 
 export component MainWindow inherits Window {
     title: "Newsic";
@@ -146,6 +148,20 @@ export component MainWindow inherits Window {
     callback minimize-window();
     callback close-window();
 
+    // Chuyển cảnh khi phóng to/thu nhỏ/đóng: lớp phủ màu nền hiện dần, làm việc của cửa sổ, rồi tan dần.
+    // Bố cục được tính lại sau lớp phủ, nên người dùng không thấy các khung vẽ dở lúc đổi cỡ.
+    property <WindowAction> pending: WindowAction.none;
+    // Mở app: bắt đầu phủ kín rồi tan dần, che cả lúc đặt lại vị trí/cỡ cửa sổ đã lưu.
+    property <bool> veiled: true;
+    property <bool> revealing: true;
+    public function window-action(a: WindowAction) {
+        if root.pending == WindowAction.none {
+            root.pending = a;
+            root.revealing = false;
+            root.veiled = true;
+        }
+    }
+
     function open-settings() {
         if root.nav != 9 {
             root.nav-before-settings = root.nav;
@@ -199,7 +215,7 @@ export component MainWindow inherits Window {
                         root.start-drag();
                     }
                 }
-                double-clicked => { root.toggle-maximize(); }
+                double-clicked => { root.window-action(WindowAction.maximize); }
             }
             HorizontalLayout {
                 padding-left: Metrics.space-xl;
@@ -283,13 +299,13 @@ export component MainWindow inherits Window {
                     y: (parent.height - self.height) / 2;
                     icon: @image-url("icons/win-min.svg");
                     size: Metrics.control-lg;
-                    clicked => { root.minimize-window(); }
+                    clicked => { root.window-action(WindowAction.minimize); }
                 }
                 IconButton {
                     y: (parent.height - self.height) / 2;
                     icon: root.maximized ? @image-url("icons/win-restore.svg") : @image-url("icons/win-max.svg");
                     size: Metrics.control-lg;
-                    clicked => { root.toggle-maximize(); }
+                    clicked => { root.window-action(WindowAction.maximize); }
                 }
                 Rectangle {
                     y: (parent.height - self.height) / 2;
@@ -304,7 +320,7 @@ export component MainWindow inherits Window {
                         tint: close-ta.has-hover ? #FFFFFF : Theme.text;
                     }
                     close-ta := TouchArea {
-                        clicked => { root.close-window(); }
+                        clicked => { root.window-action(WindowAction.close); }
                     }
                 }
             }
@@ -702,6 +718,47 @@ export component MainWindow inherits Window {
         playing: root.playing;
         queue <=> root.queue;
         close => { root.queue-open = false; }
+    }
+
+    // Lớp phủ chuyển cảnh: hiện nhanh, tan chậm hơn để mắt không thấy khung vẽ lại.
+    // Chỉ là một hình chữ nhật một màu nên vẽ rất rẻ, kể cả ở cỡ phóng to.
+    Rectangle {
+        visible: self.opacity > 0;
+        background: Theme.backdrop;
+        opacity: root.veiled ? 1 : 0;
+        animate opacity {
+            duration: root.veiled ? Motion.veil-in : Motion.veil-out;
+            easing: ease-in-out;
+        }
+        // Chặn bấm xuyên qua khi đang chuyển.
+        TouchArea { enabled: root.veiled; }
+    }
+    // Lớp phủ đã kín: làm việc của cửa sổ.
+    Timer {
+        interval: Motion.veil-in;
+        running: root.pending != WindowAction.none && root.veiled;
+        triggered => {
+            if root.pending == WindowAction.maximize {
+                root.toggle-maximize();
+            } else if root.pending == WindowAction.minimize {
+                root.minimize-window();
+            } else if root.pending == WindowAction.close {
+                root.close-window();
+                root.pending = WindowAction.none;
+                return;
+            }
+            root.pending = WindowAction.none;
+            root.revealing = true;
+        }
+    }
+    // Chờ cửa sổ đổi cỡ và bố cục tính xong rồi mới tan lớp phủ.
+    Timer {
+        interval: Motion.veil-settle;
+        running: root.revealing;
+        triggered => {
+            root.revealing = false;
+            root.veiled = false;
+        }
     }
 
     // Mép cửa sổ: kéo để đổi cỡ (không viền nên tự làm). Ẩn khi phóng to.

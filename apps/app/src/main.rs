@@ -267,11 +267,16 @@ fn wire_window(ui: &MainWindow, state: &Shared) {
             }
         }
     };
-    let close = on_close.clone();
-    ui.window().on_close_requested(move || {
-        close();
-        slint::CloseRequestResponse::HideWindow
-    });
+    // Alt+F4 đi cùng đường với nút đóng: chạy chuyển cảnh, rồi `close-window` lưu và ẩn cửa sổ.
+    let weak = ui.as_weak();
+    ui.window()
+        .on_close_requested(move || match weak.upgrade() {
+            Some(ui) => {
+                ui.invoke_window_action(WindowAction::Close);
+                slint::CloseRequestResponse::KeepWindowShown
+            }
+            None => slint::CloseRequestResponse::HideWindow,
+        });
     let weak = ui.as_weak();
     ui.on_close_window(move || {
         on_close();
