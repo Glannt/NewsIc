@@ -38,7 +38,7 @@ Không bịa: cấu trúc HTML/RSS/sitemap của một trang cụ thể, hành v
 2. Giữ ranh giới trong `.claude/rules/architecture.md`.
 3. Test đi cùng code trong cùng một thay đổi.
 4. Không thêm dependency khi chưa nêu lý do, license, tình trạng bảo trì, tác động bảo mật và dung lượng bộ cài.
-5. Không sửa `spec.md` hay ADR để hợp với code.
+. Giao diện phải co giãn theo `spec.md` mục "Giao diện co giãn": không gán cứng `px` trong component, kích thước lấy từ layout và token chung. Làm tới màn hình nào thì đảm bảo co giãn tới màn hình đó; chạy thử ở 4 cỡ trong tiêu chí "Đạt khi" trước khi báo xong.
 
 ### Sau khi code
 1. Chạy format, lint, type check và test liên quan (lệnh ở `.claude/rules/coding-standards.md`).
@@ -65,6 +65,7 @@ Không bịa: cấu trúc HTML/RSS/sitemap của một trang cụ thể, hành v
 - Mọi tính năng phải chạy trên Windows và Linux (X11 và Wayland). Tính năng chỉ chạy một nơi phải ghi rõ trong spec/ADR kèm cách thay thế.
 - Không hardcode đường dẫn hay dấu phân cách; dùng `std::path` và thư mục cấu hình/dữ liệu chuẩn của từng hệ điều hành (crate `directories`).
 - Cửa sổ chính và đảo nhạc nhớ kích thước, vị trí, trạng thái phóng to theo `spec.md` mục "Trạng thái cửa sổ".
+- Giao diện co giãn ở mọi cỡ cửa sổ và tỉ lệ hiển thị (DPI) 100–200%, theo `spec.md` mục "Giao diện co giãn".
 - Kết quả thử ở giai đoạn 0 ghi vào `docs/adr/` (mỗi rủi ro một ADR ngắn: đã thử gì, chạy được không, chọn cách nào).
 
 ---

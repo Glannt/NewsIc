@@ -119,6 +119,15 @@ Lưới tin có 12 cột; bố cục lưu tự động sau mỗi lần kéo. App
 
 **Trạng thái cửa sổ:** lần đầu mở, cửa sổ chính có kích thước mặc định và nằm giữa màn hình chính. Khi đóng, app lưu rộng, cao, vị trí và trạng thái phóng to vào thư mục cấu hình của người dùng; lần sau khôi phục lại. Vị trí đã lưu nằm ngoài màn hình thì quay về giữa; kích thước bị kẹp theo màn hình, có kích thước tối thiểu. Đảo nhạc nhớ vị trí theo cách tương tự.
 
+**Giao diện co giãn (responsive, chủ dự án chốt 2026-12-15):** mọi màn hình dùng được ở mọi cỡ cửa sổ, từ cỡ tối thiểu tới phóng to, trên màn hình 1366×768 tới 4K, tỉ lệ hiển thị (DPI) 100–200%.
+
+- Không gán cứng kích thước bằng `px` trong component. Rộng, cao lấy từ layout: kéo giãn (`horizontal-stretch`, `vertical-stretch`), tỉ lệ theo phần tử cha, `min-*` / `max-*`.
+- Khoảng cách, bo góc, cỡ chữ, cỡ biểu tượng, chiều cao hàng lấy từ token chung trong global (`Theme` hoặc global kích thước riêng), không viết số `px` rải rác trong component. Đổi token là đổi cả app.
+- Chỉ được ghi số `px` ở: nơi khai báo token, viền 1px, kích thước tối thiểu cửa sổ. Trong Slint `px` là px logic (đã nhân DPI); không dùng `phx`.
+- Nội dung dài thì xuống dòng hoặc cắt có dấu "…"; không tràn, không đè nhau, không thanh cuộn ngang. Danh sách, lưới, thẻ tự dàn lại theo chiều rộng.
+- Cửa sổ hẹp: thanh bên thu lại chỉ còn biểu tượng (ngưỡng: xem "Các điểm cần bạn chốt").
+- **Đạt khi:** mỗi màn hình mới hoặc sửa được chạy thử ở 4 cỡ: cỡ tối thiểu, 1280×760, phóng to trên 1920×1080, và tỉ lệ hiển thị 150%. Không có chữ mất nghĩa, phần tử tràn hay đè, thanh cuộn ngang. Làm tới màn hình nào thì đạt tới màn hình đó; giao diện làm trước quy tắc này được rà ở task P1-05.
+
 ## Kiến trúc và dữ liệu
 
 App gồm 2 tiến trình, đều viết bằng Rust, không dùng WebView:
@@ -210,6 +219,7 @@ Rủi ro Blitz đã xử lý ở giai đoạn 0: cửa sổ chính chuyển sang
 
 Các điểm cần bạn chốt (đang tạm theo đề xuất):
 
+- [ ] Giao diện co giãn: cỡ cửa sổ tối thiểu và ngưỡng thu thanh bên? Đề xuất: tối thiểu 960×600; hẹp hơn 1200 px logic thì thanh bên chỉ còn biểu tượng.
 - [ ] Giữ tin cũ bao lâu? Đề xuất: 30 ngày, trừ bài đã lưu.
 - [ ] Ngôn ngữ giao diện? Đề xuất: tiếng Việt.
 - [ ] Đảo nhạc luôn hiện hay chỉ hiện khi có nhạc? Đề xuất: chỉ hiện khi có nhạc.
