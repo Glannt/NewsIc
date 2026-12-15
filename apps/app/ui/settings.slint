@@ -1,0 +1,340 @@
+// Trang cài đặt. Mỗi mục một hàng: tiêu đề + mô tả bên trái, điều khiển bên phải.
+// Thanh bên có 2 tab: "Cài đặt chung" và "Chỉnh màn hình" (sửa bố cục từng trang tin).
+
+import { Theme, ThemeMode, SurfaceStyle } from "theme.slint";
+import { Icon, IconButton, Surface, NavItem, SectionLabel, Choice } from "components.slint";
+import { PageData, Board } from "board.slint";
+
+export struct SourceData {
+    name: string,
+    url: string,
+}
+
+// Một mục cài đặt: tiêu đề trái, nội dung `@children` phải; `wide` cho điều khiển dài.
+component SettingRow inherits Surface {
+    in property <string> title;
+    in property <string> note;
+    in property <length> controls-width: 420px;
+    HorizontalLayout {
+        padding: 18px;
+        spacing: 24px;
+        VerticalLayout {
+            alignment: center;
+            spacing: 4px;
+            horizontal-stretch: 1;
+            Text {
+                text: root.title;
+                color: Theme.text;
+                font-size: 14px;
+                font-weight: 700;
+            }
+            Text {
+                text: root.note;
+                color: Theme.muted;
+                font-size: 12px;
+                wrap: word-wrap;
+            }
+        }
+        VerticalLayout {
+            width: root.controls-width;
+            alignment: center;
+            HorizontalLayout {
+                alignment: end;
+                spacing: 8px;
+                @children
+            }
+        }
+    }
+}
+
+component ModeChoice inherits Choice {
+    width: 132px;
+}
+
+component Button inherits Rectangle {
+    in property <string> label;
+    in property <image> icon;
+    in property <bool> primary;
+    callback clicked();
+    height: 36px;
+    width: content.preferred-width + 28px;
+    border-radius: 9px;
+    border-width: root.primary ? 0 : 1px;
+    border-color: Theme.line;
+    background: root.primary
+        ? (ta.has-hover ? Theme.accent.darker(10%) : Theme.accent)
+        : (ta.has-hover ? Theme.line : Theme.card);
+    content := HorizontalLayout {
+        alignment: center;
+        spacing: 6px;
+        Icon {
+            y: (parent.height - self.height) / 2;
+            source: root.icon;
+            width: 16px;
+            height: 16px;
+            tint: root.primary ? Theme.on-accent : Theme.text;
+        }
+        Text {
+            text: root.label;
+            color: root.primary ? Theme.on-accent : Theme.text;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component SettingsView inherits HorizontalLayout {
+    in property <[SourceData]> sources;
+    in property <[PageData]> pages;
+    // Lỗi khi thêm nguồn (rỗng: không lỗi).
+    in property <string> source-error;
+    in-out property <int> tab: 0;
+    in-out property <int> edit-page: 0;
+    callback back();
+    callback add-source(string);
+    callback remove-source(int);
+    callback drag(int /* page */, int /* index */, bool, int, int);
+    callback rename(int /* page */, int /* index */, string);
+    callback cycle-topic(int /* page */, int /* index */);
+
+    // Thanh bên: quay lại + các tab.
+    Rectangle {
+        width: 248px;
+        background: Theme.panel;
+        VerticalLayout {
+            padding: 16px;
+            spacing: 4px;
+            NavItem {
+                icon: @image-url("icons/arrow-left.svg");
+                label: "Quay lại";
+                clicked => { root.back(); }
+            }
+            Rectangle { height: 10px; }
+            SectionLabel { text: "CÀI ĐẶT"; }
+            NavItem {
+                icon: @image-url("icons/sliders.svg");
+                label: "Cài đặt chung";
+                active: root.tab == 0;
+                clicked => { root.tab = 0; }
+            }
+            NavItem {
+                icon: @image-url("icons/layout.svg");
+                label: "Chỉnh màn hình";
+                active: root.tab == 1;
+                clicked => { root.tab = 1; }
+            }
+            Rectangle { vertical-stretch: 1; }
+        }
+        Rectangle {
+            x: parent.width - 1px;
+            width: 1px;
+            background: Theme.line;
+        }
+    }
+
+    // Tab "Cài đặt chung"
+    if root.tab == 0 : Flickable {
+        horizontal-stretch: 1;
+        content-height: general.preferred-height;
+        general := VerticalLayout {
+            width: parent.width;
+            padding: 28px;
+            spacing: 14px;
+            Text {
+                text: "Cài đặt chung";
+                color: Theme.text;
+                font-size: 22px;
+                font-weight: 700;
+            }
+            Text {
+                text: "Nguồn tin, chủ đề giao diện và phong cách nền. Thay đổi áp dụng ngay.";
+                color: Theme.muted;
+            }
+            Rectangle { height: 6px; }
+
+            SettingRow {
+                title: "Nguồn tin RSS & liên kết";
+                note: "Dán link trang báo hoặc feed RSS; app tự tìm feed (T1, T2).";
+                controls-width: 520px;
+                Rectangle {
+                    width: 360px;
+                    height: 36px;
+                    border-radius: 9px;
+                    border-width: 1px;
+                    border-color: url-input.has-focus ? Theme.accent : Theme.line;
+                    background: Theme.bg-alt;
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 10px;
+                        spacing: 8px;
+                        Icon {
+                            y: (parent.height - self.height) / 2;
+                            source: @image-url("icons/link.svg");
+                            width: 16px;
+                            height: 16px;
+                            tint: Theme.muted;
+                        }
+                        Rectangle {
+                            url-input := TextInput {
+                                color: Theme.text;
+                                vertical-alignment: center;
+                                single-line: true;
+                                accepted => {
+                                    root.add-source(self.text);
+                                    if root.source-error == "" {
+                                        self.text = "";
+                                    }
+                                }
+                            }
+                            Text {
+                                x: 0;
+                                visible: url-input.text == "";
+                                text: "https://…";
+                                color: Theme.muted;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+                Button {
+                    label: "Thêm nguồn";
+                    icon: @image-url("icons/plus.svg");
+                    primary: true;
+                    clicked => {
+                        root.add-source(url-input.text);
+                        if root.source-error == "" {
+                            url-input.text = "";
+                        }
+                    }
+                }
+            }
+            if root.source-error != "" : Text {
+                text: root.source-error;
+                color: #D64545;
+                font-size: 12px;
+                horizontal-alignment: right;
+            }
+            // Danh sách nguồn: mỗi nguồn một hàng, tên trái, nút xoá phải.
+            for s[i] in root.sources : Surface {
+                height: 48px;
+                radius: 10px;
+                HorizontalLayout {
+                    padding-left: 18px;
+                    padding-right: 10px;
+                    spacing: 12px;
+                    Text {
+                        text: s.name;
+                        color: Theme.text;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                        width: 160px;
+                        overflow: elide;
+                    }
+                    Text {
+                        text: s.url;
+                        color: Theme.muted;
+                        font-size: 12px;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                    }
+                    IconButton {
+                        y: (parent.height - self.height) / 2;
+                        icon: @image-url("icons/close.svg");
+                        size: 30px;
+                        tint: Theme.muted;
+                        clicked => { root.remove-source(i); }
+                    }
+                }
+            }
+
+            SettingRow {
+                title: "Chủ đề giao diện";
+                note: "Theo hệ thống: đổi theo chế độ sáng/tối của Windows hoặc Linux.";
+                ModeChoice {
+                    label: "Sáng";
+                    icon: @image-url("icons/sun.svg");
+                    selected: Theme.mode == ThemeMode.light;
+                    clicked => { Theme.mode = ThemeMode.light; }
+                }
+                ModeChoice {
+                    label: "Tối";
+                    icon: @image-url("icons/moon.svg");
+                    selected: Theme.mode == ThemeMode.dark;
+                    clicked => { Theme.mode = ThemeMode.dark; }
+                }
+                ModeChoice {
+                    label: "Theo hệ thống";
+                    icon: @image-url("icons/monitor.svg");
+                    selected: Theme.mode == ThemeMode.system;
+                    clicked => { Theme.mode = ThemeMode.system; }
+                }
+            }
+
+            SettingRow {
+                title: "Phong cách nền";
+                note: "Phẳng nổi nhẹ, gradient lưới mềm, hoặc lớp kính mờ trong suốt.";
+                ModeChoice {
+                    label: "Phẳng";
+                    icon: @image-url("icons/layout.svg");
+                    selected: Theme.surface == SurfaceStyle.flat;
+                    clicked => { Theme.surface = SurfaceStyle.flat; }
+                }
+                ModeChoice {
+                    label: "Gradient mềm";
+                    icon: @image-url("icons/grid.svg");
+                    selected: Theme.surface == SurfaceStyle.mesh;
+                    clicked => { Theme.surface = SurfaceStyle.mesh; }
+                }
+                ModeChoice {
+                    label: "Kính mờ";
+                    icon: @image-url("icons/monitor.svg");
+                    selected: Theme.surface == SurfaceStyle.frosted;
+                    clicked => { Theme.surface = SurfaceStyle.frosted; }
+                }
+            }
+        }
+    }
+
+    // Tab "Chỉnh màn hình": chọn trang, kéo/đổi cỡ khu, sửa tiêu đề, đổi chủ đề.
+    if root.tab == 1 : VerticalLayout {
+        horizontal-stretch: 1;
+        padding: 28px;
+        spacing: 14px;
+        Text {
+            text: "Chỉnh màn hình";
+            color: Theme.text;
+            font-size: 22px;
+            font-weight: 700;
+        }
+        SettingRow {
+            title: "Trang cần chỉnh";
+            note: "Kéo đầu khu để dời, kéo góc để đổi cỡ. Sửa tiêu đề rồi nhấn Enter. Bấm nhãn chủ đề để đổi: bài mới sẽ tự xếp vào khu có chủ đề trùng.";
+            controls-width: 460px;
+            for p[i] in root.pages : Choice {
+                width: 140px;
+                label: p.title;
+                selected: root.edit-page == i;
+                clicked => { root.edit-page = i; }
+            }
+        }
+        Flickable {
+            vertical-stretch: 1;
+            // Không kéo để cuộn: kéo chuột dành cho khu tin. Cuộn bằng bánh xe.
+            interactive: false;
+            content-height: edit-board.height;
+            edit-board := Board {
+                width: parent.width;
+                editing: true;
+                page: root.pages[root.edit-page];
+                drag(i, r, dx, dy) => { root.drag(root.edit-page, i, r, dx, dy); }
+                rename(i, t) => { root.rename(root.edit-page, i, t); }
+                cycle-topic(i) => { root.cycle-topic(root.edit-page, i); }
+            }
+        }
+    }
+}

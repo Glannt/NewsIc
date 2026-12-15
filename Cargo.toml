@@ -23,5 +23,6 @@ unsafe_code = "deny"
 pedantic = { level = "warn", priority = -1 }
 
 [workspace.dependencies]
+news-core = { path = "crates/news-core" }
 slint = "1.19.1"
 slint-build = "1.19.1"

@@ -46,6 +46,8 @@ RSS là một file XML trang báo tự đăng công khai; app tải về qua HTT
 | T8 | Đọc offline | Mất mạng vẫn xem được tin đã tải | Nên có |
 | T9 | Nhập/xuất OPML | Chuyển danh sách nguồn từ trình đọc RSS khác | Để sau |
 | T10 | Trang chặn đọc tự động | Trang chặn hoặc chỉ hiện nội dung bằng JavaScript thì khu vực tin báo rõ lý do ("Trang này chặn đọc tự động" / "Trang cần JavaScript") kèm nút mở bằng trình duyệt ngoài | Nên có |
+| T11 | Khu tin theo chủ đề | Mỗi khu gắn một chủ đề (Công nghệ, Tự động hoá, Kinh tế, Chính trị, Thế giới, Thể thao, Văn hoá, Sức khoẻ, Giáo dục, Khác) hoặc nguồn (T3). Bài mới tự xếp vào khu có chủ đề trùng: ưu tiên chuyên mục do nguồn ghi (thẻ `<category>`, đoạn đường dẫn như `/kinh-doanh/`), sau đó chấm điểm từ khoá trên tiêu đề và tóm tắt; không khớp thì vào khu "Khác". Bộ phân loại là hàm thuần, test bằng bài mẫu. Nâng lên mô hình nhỏ (TinyML) khi có dữ liệu đã gắn nhãn | Nên có |
+| T12 | Chỉnh màn hình | Trong Cài đặt có tab "Chỉnh màn hình": chọn trang (các trang chuyên mục), kéo đầu khu để dời, kéo góc để đổi cỡ, sửa tiêu đề khu, đổi chủ đề khu. Trang "Chuyên mục" chia nhiều trang, chuyển bằng nút chevron trước/sau (biểu tượng SVG); cũng kéo thả được trực tiếp. Khu bị đè thì bị đẩy xuống, hàng trống được dồn lên | Bắt buộc |
 
 **Quy tắc quét (T2):**
 
@@ -104,6 +106,10 @@ Lưới tin có 12 cột; bố cục lưu tự động sau mỗi lần kéo. App
 &#91;embedded content: đảo nhạc nổi · 2 trạng thái\]
 
 Đảo nhạc là cửa sổ riêng, nằm giữa mép trên màn hình và luôn ở trên các cửa sổ khác. Đóng cửa sổ chính thì app thu xuống khay hệ thống và đảo vẫn hiện khi có nhạc.
+
+**Trang cài đặt:** thanh bên có tab "Cài đặt chung" và "Chỉnh màn hình" (T12). Mỗi mục cài đặt là một hàng: tiêu đề và mô tả bên trái, điều khiển bên phải. Cài đặt chung gồm: nguồn tin (dán link, danh sách nguồn có nút xoá), chủ đề giao diện (Sáng, Tối, Theo hệ thống), phong cách nền (Phẳng, Gradient mềm, Kính mờ).
+
+**Đọc bài trong app (chưa nằm trong phạm vi):** RSS chỉ có tiêu đề, ảnh, một câu tóm tắt và link (đã kiểm feed VnExpress ngày 2026-12-15). Thân bài VnExpress nằm sẵn trong HTML tĩnh nên lấy được bằng tải trang + `scraper` + ammonia, không cần WebView. Trang nào chỉ hiện nội dung bằng JavaScript thì xử lý như T10 (mở trình duyệt). Các báo khác: `PENDING_CONFIRMATION`, kiểm khi thêm nguồn.
 
 **Trạng thái cửa sổ:** lần đầu mở, cửa sổ chính có kích thước mặc định và nằm giữa màn hình chính. Khi đóng, app lưu rộng, cao, vị trí và trạng thái phóng to vào thư mục cấu hình của người dùng; lần sau khôi phục lại. Vị trí đã lưu nằm ngoài màn hình thì quay về giữa; kích thước bị kẹp theo màn hình, có kích thước tối thiểu. Đảo nhạc nhớ vị trí theo cách tương tự.
 
