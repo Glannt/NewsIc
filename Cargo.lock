@@ -2798,6 +2798,7 @@ dependencies = [
 name = "news-music-player"
 version = "0.1.0"
 dependencies = [
+ "fontique 0.11.1",
  "slint",
 ]
 
