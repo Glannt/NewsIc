@@ -6,6 +6,7 @@ import { Article, Track, Icon, IconButton, Surface, NavItem, SectionLabel, Place
 import { LibraryView, QueuePopover } from "music.slint";
 import { PanelData, PageData, CategoryView } from "board.slint";
 import { SourceData, SettingsView } from "settings.slint";
+import { ArticleView } from "article.slint";
 
 export { Theme, ThemeMode, SurfaceStyle, Article, Track, PanelData, PageData, SourceData }
 
@@ -110,7 +111,20 @@ export component MainWindow inherits Window {
     in-out property <int> repeat-mode: 0;
     in-out property <bool> shuffle: false;
 
-    callback open-article(Article);
+    // Trang đọc bài (nav 8, T6) và trang trước đó, để nút quay lại trở về.
+    in-out property <Article> reading;
+    property <int> nav-before-article: 0;
+    // Lỗi khi mở trình duyệt; Rust đặt, đổi bài thì xoá.
+    in-out property <string> link-error;
+    callback open-link(string);
+    function open-article(a: Article) {
+        if root.nav != 8 {
+            root.nav-before-article = root.nav;
+        }
+        root.reading = a;
+        root.link-error = "";
+        root.nav = 8;
+    }
     callback panel-drag(int /* page */, int /* index */, bool /* resize */, int /* dx */, int /* dy */);
     callback panel-rename(int, int, string);
     callback panel-cycle-topic(int, int);
@@ -397,6 +411,14 @@ export component MainWindow inherits Window {
                 items: root.recent;
                 status: root.fetch-status;
                 refresh => { root.refresh-feeds(); }
+                open(a) => { root.open-article(a); }
+            }
+            if root.nav == 8 : ArticleView {
+                horizontal-stretch: 1;
+                article: root.reading;
+                error: root.link-error;
+                back => { root.nav = root.nav-before-article; }
+                open-link(url) => { root.open-link(url); }
             }
             if root.nav == 3 : LibraryView {
                 horizontal-stretch: 1;

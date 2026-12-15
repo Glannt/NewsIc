@@ -29,7 +29,7 @@ Mỗi việc thử ghi kết quả thành một ADR trong `docs/adr/`.
 | P1-01 | Schema SQLite + migration (`crates/storage`): `sources`, `articles`, `panels`, `settings`; lưu trạng thái cửa sổ chính; bảng `pages`; lưu bố cục, nguồn, giao diện; lịch dọn tin cũ trong Cài đặt; thanh tiêu đề tự vẽ | — | P0-01 | IN_REVIEW (Windows xong, Linux chưa thử; ADR-004) |
 | P1-02 | Tải + phân tích RSS/Atom, lọc HTML, báo lỗi theo nguồn | T1 | P1-01 | IN_REVIEW (tải nền khi mở app và khi thêm nguồn; ETag, làm mới theo chu kỳ ở P1-03) |
 | P1-03 | Làm mới bằng tay và theo chu kỳ, ETag/If-Modified-Since | T5 | P1-02 | IN_REVIEW (nút làm mới ở "Tin mới" và Cài đặt; chu kỳ 15 / 30 / 60 phút; VnExpress không gửi ETag/Last-Modified nên vẫn tải lại cả feed, trùng link bị bỏ) |
-| P1-04 | Xem bài: tiêu đề, ảnh, tóm tắt, mở trình duyệt | T6 | P1-02 | TODO |
+| P1-04 | Xem bài: tiêu đề, ảnh, tóm tắt, mở trình duyệt | T6 | P1-02 | IN_REVIEW (ảnh dùng ảnh thu nhỏ 360×225; bài trong bảng chuyên mục chưa mở được, làm ở P3) |
 | P1-05 | Rà giao diện đã làm cho co giãn: token kích thước trong global, bỏ `px` gán cứng trong component (hiện khoảng 330 chỗ trong `apps/app/ui`), thanh bên thu gọn khi hẹp, chạy thử 4 cỡ theo spec "Giao diện co giãn" | — | P1-03 | IN_REVIEW (token ở `ui/metrics.slint`, test `apps/app/tests/ui_tokens.rs` chặn px; thanh bên chỉ còn biểu tượng dưới 1200px — mốc chờ chốt) |
 
 ## Giai đoạn 2 — Quét trang (4–5 ngày)

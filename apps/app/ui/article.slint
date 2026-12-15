@@ -1,0 +1,90 @@
+// Trang đọc bài (T6): tiêu đề, ảnh, tóm tắt, mở bài gốc bằng trình duyệt.
+
+import { Theme, Metrics } from "theme.slint";
+import { Article, IconButton, Placeholder } from "components.slint";
+
+export component ArticleView inherits Flickable {
+    in property <Article> article;
+    // Lỗi khi mở trình duyệt (rỗng: không lỗi).
+    in property <string> error;
+    callback back();
+    callback open-link(string);
+    content-height: body.preferred-height;
+
+    body := HorizontalLayout {
+        width: root.width;
+        alignment: center;
+        padding: Metrics.space-2xl;
+        // Cột chữ giới hạn bề rộng để dòng không quá dài khi cửa sổ rộng.
+        VerticalLayout {
+            max-width: Metrics.reading-max-width;
+            horizontal-stretch: 1;
+            spacing: Metrics.space-lg;
+            alignment: start;
+            HorizontalLayout {
+                spacing: Metrics.space-sm;
+                IconButton {
+                    icon: @image-url("icons/arrow-left.svg");
+                    size: Metrics.control-md;
+                    clicked => { root.back(); }
+                }
+                Text {
+                    text: root.article.category + " · " + root.article.source + " · " + root.article.meta;
+                    color: Theme.muted;
+                    font-size: Metrics.font-md;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                }
+            }
+            Text {
+                text: root.article.title;
+                color: Theme.text;
+                font-size: Metrics.font-4xl;
+                font-weight: 700;
+                wrap: word-wrap;
+            }
+            // Ảnh khung 16:10 theo bề rộng cột; không có ảnh thì không chiếm chỗ.
+            if root.article.thumb.width > 0 : Placeholder {
+                // shortcut: dùng ảnh thu nhỏ 360×225 đã lưu, phóng to sẽ mờ; tải ảnh cỡ lớn khi cần.
+                max-width: Metrics.reading-image-max-width;
+                photo: root.article.thumb;
+                height: Metrics.reading-image-max-width * 10 / 16;
+                border-radius: Metrics.radius-lg;
+            }
+            Text {
+                text: root.article.summary != "" ? root.article.summary : "Nguồn tin không có tóm tắt cho bài này.";
+                color: root.article.summary != "" ? Theme.text : Theme.muted;
+                font-size: Metrics.font-lg;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                alignment: start;
+                spacing: Metrics.space-md;
+                Rectangle {
+                    width: open-label.preferred-width + 2 * Metrics.space-xl;
+                    height: Metrics.nav-item;
+                    border-radius: Metrics.radius-sm;
+                    background: open-ta.has-hover ? Theme.accent.darker(10%) : Theme.accent;
+                    open-label := Text {
+                        text: "Đọc bài gốc trên trình duyệt";
+                        color: Theme.on-accent;
+                        font-weight: 600;
+                    }
+                    open-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.open-link(root.article.link); }
+                    }
+                }
+                if root.error != "" : Text {
+                    text: root.error;
+                    color: Theme.danger;
+                    font-size: Metrics.font-sm;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
+                    horizontal-stretch: 1;
+                }
+            }
+        }
+    }
+}
