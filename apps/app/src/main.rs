@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod board;
+mod browser;
 mod cleanup;
 mod fetch;
 mod state;
@@ -704,6 +705,20 @@ fn wire_fetch(ui: &MainWindow, state: &Shared, path: Option<&PathBuf>) -> slint:
     timer
 }
 
+/// Nút "Đọc bài gốc": mở trình duyệt; lỗi hiện ngay dưới nút.
+fn wire_article(ui: &MainWindow) {
+    let weak = ui.as_weak();
+    ui.on_open_link(move |url| {
+        let error = browser::open(&url)
+            .err()
+            .map(|e| e.to_string())
+            .unwrap_or_default();
+        if let Some(ui) = weak.upgrade() {
+            ui.set_link_error(error.into());
+        }
+    });
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Cần backend winit để kéo/đổi cỡ cửa sổ không viền.
     slint::BackendSelector::new()
@@ -746,6 +761,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .and_then(WinState::decode)
     };
     wire_window(&ui, &state);
+    wire_article(&ui);
     wire_board(&ui, &state);
     wire_sources(&ui, &state, path.as_ref());
     let _fetch_timer = wire_fetch(&ui, &state, path.as_ref());

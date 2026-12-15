@@ -9,6 +9,12 @@ export struct Article {
     tone: int,
     // Ảnh thu nhỏ (rỗng nếu bài không có ảnh hoặc chưa tải xong).
     thumb: image,
+    // Tóm tắt dạng chữ thuần, đã lọc HTML ở news-core (rỗng nếu feed không có).
+    summary: string,
+    // Link bài gốc, mở bằng trình duyệt.
+    link: string,
+    // Tên nguồn tin.
+    source: string,
 }
 
 // Bài nhạc (mẫu cho tới giai đoạn 4). `tone` chọn màu ảnh bìa giữ chỗ.
@@ -208,6 +214,7 @@ export component NewsList inherits VerticalLayout {
     // Trạng thái lần tải gần nhất ("Đang tải…", "Đã tải N bài mới").
     in property <string> status;
     callback refresh();
+    callback open(Article);
     padding: Metrics.space-2xl;
     spacing: Metrics.space-md;
     HorizontalLayout {
@@ -272,6 +279,10 @@ export component NewsList inherits VerticalLayout {
                             font-size: Metrics.font-sm;
                         }
                     }
+                }
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.open(a); }
                 }
             }
         }

@@ -212,6 +212,12 @@ impl State {
         self.thumb_cache
             .borrow_mut()
             .retain(|url, _| shown.contains(url.as_str()));
+        let source_name = |id: Option<i64>| {
+            self.sources
+                .iter()
+                .find(|s| Some(s.id) == id)
+                .map_or_else(SharedString::default, |s| s.name.as_str().into())
+        };
         self.articles
             .iter()
             .zip((1..=3).cycle())
@@ -226,6 +232,9 @@ impl State {
                 } else {
                     slint::Image::default()
                 },
+                summary: a.summary.as_deref().unwrap_or_default().into(),
+                link: a.link.as_str().into(),
+                source: source_name(a.source_id),
             })
             .collect()
     }
