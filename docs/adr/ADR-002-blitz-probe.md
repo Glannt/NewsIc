@@ -1,6 +1,6 @@
 # ADR-002: Kết quả thử Dioxus native (Blitz) cho cửa sổ chính (P0-02)
 
-- **Trạng thái:** Accepted — giữ Dioxus native cho cửa sổ chính
+- **Trạng thái:** Accepted về chức năng (Blitz vẽ và xử lý được lưới, bài báo). Bộ nhớ: chờ chủ dự án chốt (xem mục "Số đo bộ nhớ")
 - **Ngày thử:** 2026-12-15
 - **Phiên bản:** `dioxus` 0.7.10 (feature `native`), `dioxus-native` 0.7.10, `blitz-dom` 0.2.4
 - **Nền tảng đã thử:** Windows 11 (bản debug). Linux: **chưa thử** (`PENDING_CONFIRMATION`, chạy lại trên Linux X11 và Wayland trước P3-02).
@@ -40,8 +40,30 @@ Mã thử ở `apps/app/src/main.rs`, `grid.rs`, `app.css`, `sample_article.html
 3. Không dùng `onmounted`, `onresize`, `onscroll`, sự kiện drag/pointer/clipboard cho tới khi dioxus-native hỗ trợ (mỗi lần nâng phiên bản thì kiểm lại).
 4. Việc còn lại cho P3-02: xử lý chồng khu tin (hiện các khu có thể đè lên nhau), lưu bố cục vào SQLite.
 
-## Số đo bộ nhớ (Windows, mở lưới mẫu)
+## Số đo bộ nhớ (Windows 11, laptop 2 GPU: AMD tích hợp + NVIDIA rời, mở lưới mẫu)
 
-- Bản debug: working set ~174 MB, private ~367 MB.
-- Bản release: working set ~232 MB, private ~458 MB; file exe 26 MB. Phần lớn có thể là bộ nhớ GPU/driver của bộ vẽ (wgpu/vello) — **chưa xác minh**.
-- **Rủi ro với mục tiêu "ít RAM hơn tab trình duyệt":** mức này ngang một tab trình duyệt dù màn hình còn rất đơn giản. Việc cần làm (thêm vào P0-10 / trước P3): đo tách bộ nhớ GPU và bộ nhớ heap, thử bộ vẽ CPU nếu Blitz hỗ trợ, so với một tab trình duyệt mở cùng nội dung. Nếu không giảm được, cân nhắc chuyển cửa sổ chính sang Slint bằng ADR mới. Lưu ý: cửa sổ chính chỉ chạy khi đang mở; đóng lại thì chỉ còn `player`.
+Đo bằng `Get-Process` và bộ đếm `GPU Process Memory` sau 8 giây chạy, bản release:
+
+| Cấu hình | Working set | Private | GPU dedicated | GPU shared |
+| --- | --- | --- | --- | --- |
+| Mặc định (wgpu tự chọn) | 156 MB | 366 MB | 228 MB | 28 MB |
+| `WGPU_BACKEND=dx12`, `WGPU_POWER_PREF=high` (NVIDIA) | 127 MB | 331 MB | 243 MB | 37 MB |
+| `WGPU_BACKEND=dx12`, `WGPU_POWER_PREF=low` (AMD) | 287 MB | 463 MB | 180 MB | 123 MB |
+| `WGPU_BACKEND=vulkan`, `WGPU_POWER_PREF=low` | 414 MB | 426 MB | 23 MB | 336 MB |
+| `WGPU_BACKEND=gl` | app thoát ngay (vello cần compute shader) | | | |
+
+So sánh: `player` (Slint, femtovg/OpenGL, bản debug) working set 65 MB, private 75 MB, GPU ~12 MB.
+
+**Nguyên nhân RAM cao:** không phải code của app mà là bộ vẽ GPU vello trên wgpu:
+
+1. **Bộ nhớ GPU của vello:** 180–340 MB tuỳ GPU. Trên GPU tích hợp, bộ nhớ "dedicated" và "shared" đều lấy từ RAM hệ thống.
+2. **Driver đồ hoạ nạp vào tiến trình:** wgpu dò mọi GPU nên nạp driver của cả AMD và NVIDIA (`amdvlk64.dll` 92 MB, `nvwgf2umx.dll` 84 MB, `amdxc64.dll` 68 MB…), tổng ảnh DLL 240–450 MB. Phần này phần lớn là bộ nhớ ánh xạ dùng chung, nhưng làm tăng private và working set.
+3. Mặc định wgpu chọn GPU rời NVIDIA (hiệu năng cao): tốn pin hơn trên laptop.
+
+**Không có bộ vẽ CPU trên desktop:** dioxus-native 0.7.10 chỉ dùng `anyrender_vello_cpu` khi build cho iOS simulator; trên Windows/Linux luôn là vello GPU.
+
+**Rủi ro với mục tiêu "ít RAM hơn tab trình duyệt":** cửa sổ chính dùng 300–450 MB tổng (RAM + bộ nhớ GPU) dù màn hình còn rất đơn giản. Chưa đo một tab trình duyệt cùng nội dung để so (`PENDING_CONFIRMATION`). Giảm nhẹ: cửa sổ chính chỉ chạy khi đang mở; đóng lại thì chỉ còn `player`.
+
+**Lựa chọn (cần chủ dự án chốt):**
+- Giữ Blitz, chấp nhận mức này; chờ bộ vẽ CPU cho desktop ở Dioxus 0.8 (đang alpha, chưa kiểm).
+- Chuyển cửa sổ chính sang Slint (cùng bộ vẽ với `player`, đo được ~65 MB bản debug) bằng ADR mới; mất lợi thế vẽ HTML của bài báo, phải tự hiển thị nội dung bài dạng văn bản có định dạng.
