@@ -52,6 +52,9 @@ const MIGRATIONS: &[&str] = &[
         key TEXT PRIMARY KEY,
         value TEXT NOT NULL
     );",
+    // 2: lỗi lần tải gần nhất của từng nguồn; bỏ bài mẫu `newsic:mau/*` của bản P1-01 (P1-02).
+    "ALTER TABLE sources ADD COLUMN last_error TEXT;
+    DELETE FROM articles WHERE link LIKE 'newsic:mau/%';",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -59,6 +62,8 @@ pub struct Source {
     pub id: i64,
     pub name: String,
     pub url: String,
+    /// Lỗi lần tải gần nhất; `None` nếu tải được hoặc chưa tải.
+    pub last_error: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -79,9 +84,11 @@ pub struct StoredPage {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Article {
+    pub source_id: Option<i64>,
     pub title: String,
     pub summary: Option<String>,
     pub link: String,
+    pub image: Option<String>,
     pub topic: Option<String>,
     pub published_at: Option<i64>,
     pub fetched_at: i64,
@@ -134,12 +141,13 @@ impl Db {
     pub fn sources(&self) -> Result<Vec<Source>> {
         let mut st = self
             .conn
-            .prepare("SELECT id, name, url FROM sources ORDER BY id")?;
+            .prepare("SELECT id, name, url, last_error FROM sources ORDER BY id")?;
         st.query_map([], |r| {
             Ok(Source {
                 id: r.get(0)?,
                 name: r.get(1)?,
                 url: r.get(2)?,
+                last_error: r.get(3)?,
             })
         })?
         .collect()
@@ -155,6 +163,18 @@ impl Db {
             params![name, url, now],
         )?;
         Ok(n == 1)
+    }
+
+    /// Ghi kết quả lần tải gần nhất (`None` = tải được).
+    ///
+    /// # Errors
+    /// Lỗi SQLite.
+    pub fn set_source_error(&self, id: i64, error: Option<&str>) -> Result<()> {
+        self.conn.execute(
+            "UPDATE sources SET last_error = ?2 WHERE id = ?1",
+            params![id, error],
+        )?;
+        Ok(())
     }
 
     /// # Errors
@@ -247,24 +267,34 @@ impl Db {
 
     // ---- bài ----
 
-    /// Thêm bài; bài trùng link thì bỏ qua (giữ trạng thái đã lưu). Trả `true` nếu bài mới.
+    /// Lưu nhiều bài trong một giao dịch; trả số bài mới. Bài trùng link bị bỏ qua (giữ trạng thái đã lưu).
     ///
     /// # Errors
-    /// Lỗi SQLite.
-    pub fn insert_article(&self, a: &Article) -> Result<bool> {
-        let n = self.conn.execute(
-            "INSERT OR IGNORE INTO articles (title, summary, link, topic, published_at, fetched_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            params![
-                a.title,
-                a.summary,
-                a.link,
-                a.topic,
-                a.published_at,
-                a.fetched_at
-            ],
-        )?;
-        Ok(n == 1)
+    /// Lỗi SQLite; khi lỗi không bài nào được lưu.
+    pub fn insert_articles(&mut self, articles: &[Article]) -> Result<usize> {
+        let tx = self.conn.transaction()?;
+        let mut added = 0;
+        {
+            let mut st = tx.prepare(
+                "INSERT OR IGNORE INTO articles
+                 (source_id, title, summary, link, image, topic, published_at, fetched_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            )?;
+            for a in articles {
+                added += st.execute(params![
+                    a.source_id,
+                    a.title,
+                    a.summary,
+                    a.link,
+                    a.image,
+                    a.topic,
+                    a.published_at,
+                    a.fetched_at
+                ])?;
+            }
+        }
+        tx.commit()?;
+        Ok(added)
     }
 
     /// Bài mới nhất trước (theo ngày đăng, không có thì ngày tải).
@@ -273,17 +303,19 @@ impl Db {
     /// Lỗi SQLite.
     pub fn articles(&self, limit: u32) -> Result<Vec<Article>> {
         let mut st = self.conn.prepare(
-            "SELECT title, summary, link, topic, published_at, fetched_at FROM articles
+            "SELECT source_id, title, summary, link, image, topic, published_at, fetched_at FROM articles
              ORDER BY COALESCE(published_at, fetched_at) DESC, id DESC LIMIT ?1",
         )?;
         st.query_map([limit], |r| {
             Ok(Article {
-                title: r.get(0)?,
-                summary: r.get(1)?,
-                link: r.get(2)?,
-                topic: r.get(3)?,
-                published_at: r.get(4)?,
-                fetched_at: r.get(5)?,
+                source_id: r.get(0)?,
+                title: r.get(1)?,
+                summary: r.get(2)?,
+                link: r.get(3)?,
+                image: r.get(4)?,
+                topic: r.get(5)?,
+                published_at: r.get(6)?,
+                fetched_at: r.get(7)?,
             })
         })?
         .collect()
@@ -316,9 +348,11 @@ mod tests {
 
     fn article(link: &str, fetched_at: i64) -> Article {
         Article {
+            source_id: None,
             title: format!("Bài {link}"),
             summary: None,
             link: link.into(),
+            image: None,
             topic: Some("Kinh tế".into()),
             published_at: None,
             fetched_at,
@@ -353,6 +387,13 @@ mod tests {
         assert!(!db.add_source("A2", "https://a.vn/rss", 2).unwrap());
         let s = db.sources().unwrap();
         assert_eq!(s.len(), 1);
+        assert_eq!(s[0].last_error, None);
+        db.set_source_error(s[0].id, Some("Máy chủ trả mã 404"))
+            .unwrap();
+        assert_eq!(
+            db.sources().unwrap()[0].last_error.as_deref(),
+            Some("Máy chủ trả mã 404")
+        );
         db.remove_source(s[0].id).unwrap();
         assert_eq!(db.sources().unwrap(), []);
     }
@@ -392,13 +433,17 @@ mod tests {
 
     #[test]
     fn purge_keeps_recent_and_saved() {
-        let db = Db::open_in_memory().unwrap();
-        assert!(db.insert_article(&article("old", 100)).unwrap());
-        assert!(db.insert_article(&article("saved", 100)).unwrap());
-        assert!(db.insert_article(&article("new", 500)).unwrap());
-        assert!(
-            !db.insert_article(&article("new", 600)).unwrap(),
-            "trùng link"
+        let mut db = Db::open_in_memory().unwrap();
+        let batch = [
+            article("old", 100),
+            article("saved", 100),
+            article("new", 500),
+            article("new", 600),
+        ];
+        assert_eq!(
+            db.insert_articles(&batch).unwrap(),
+            3,
+            "bài trùng link bị bỏ"
         );
         db.conn
             .execute("UPDATE articles SET saved = 1 WHERE link = 'saved'", [])

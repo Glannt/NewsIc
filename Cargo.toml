@@ -27,5 +27,9 @@ storage = { path = "crates/storage" }
 # SQLite (MIT, SQLite public domain), bundled để không phụ thuộc thư viện hệ thống; spec đã chọn rusqlite.
 rusqlite = { version = "0.43", features = ["bundled"] }
 news-core = { path = "crates/news-core" }
+# Phân tích RSS 2.0 / Atom (T1). MIT, bảo trì đều. Chỉ đọc XML, không chạy mã.
+feed-rs = "3.1"
+# Tải feed (T1). MIT/Apache-2.0, bảo trì đều. Bản blocking + rustls (không cần OpenSSL), chạy trên luồng nền.
+reqwest = { version = "0.13.5", default-features = false, features = ["blocking", "rustls"] }
 slint = "1.19.1"
 slint-build = "1.19.1"
