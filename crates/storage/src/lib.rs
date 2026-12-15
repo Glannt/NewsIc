@@ -55,6 +55,9 @@ const MIGRATIONS: &[&str] = &[
     // 2: lỗi lần tải gần nhất của từng nguồn; bỏ bài mẫu `newsic:mau/*` của bản P1-01 (P1-02).
     "ALTER TABLE sources ADD COLUMN last_error TEXT;
     DELETE FROM articles WHERE link LIKE 'newsic:mau/%';",
+    // 3: ETag / Last-Modified của feed để tải có điều kiện (P1-03).
+    "ALTER TABLE sources ADD COLUMN etag TEXT;
+    ALTER TABLE sources ADD COLUMN last_modified TEXT;",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -64,6 +67,9 @@ pub struct Source {
     pub url: String,
     /// Lỗi lần tải gần nhất; `None` nếu tải được hoặc chưa tải.
     pub last_error: Option<String>,
+    /// Dấu phiên bản máy chủ trả ở lần tải được gần nhất (gửi lại để nhận 304).
+    pub etag: Option<String>,
+    pub last_modified: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -139,15 +145,17 @@ impl Db {
     /// # Errors
     /// Lỗi SQLite.
     pub fn sources(&self) -> Result<Vec<Source>> {
-        let mut st = self
-            .conn
-            .prepare("SELECT id, name, url, last_error FROM sources ORDER BY id")?;
+        let mut st = self.conn.prepare(
+            "SELECT id, name, url, last_error, etag, last_modified FROM sources ORDER BY id",
+        )?;
         st.query_map([], |r| {
             Ok(Source {
                 id: r.get(0)?,
                 name: r.get(1)?,
                 url: r.get(2)?,
                 last_error: r.get(3)?,
+                etag: r.get(4)?,
+                last_modified: r.get(5)?,
             })
         })?
         .collect()
@@ -163,6 +171,23 @@ impl Db {
             params![name, url, now],
         )?;
         Ok(n == 1)
+    }
+
+    /// Lưu `ETag` / `Last-Modified` sau khi tải được feed mới.
+    ///
+    /// # Errors
+    /// Lỗi SQLite.
+    pub fn set_source_validators(
+        &self,
+        id: i64,
+        etag: Option<&str>,
+        last_modified: Option<&str>,
+    ) -> Result<()> {
+        self.conn.execute(
+            "UPDATE sources SET etag = ?2, last_modified = ?3 WHERE id = ?1",
+            params![id, etag, last_modified],
+        )?;
+        Ok(())
     }
 
     /// Ghi kết quả lần tải gần nhất (`None` = tải được).
@@ -388,6 +413,9 @@ mod tests {
         let s = db.sources().unwrap();
         assert_eq!(s.len(), 1);
         assert_eq!(s[0].last_error, None);
+        db.set_source_validators(s[0].id, Some("\"v1\""), None)
+            .unwrap();
+        assert_eq!(db.sources().unwrap()[0].etag.as_deref(), Some("\"v1\""));
         db.set_source_error(s[0].id, Some("Máy chủ trả mã 404"))
             .unwrap();
         assert_eq!(

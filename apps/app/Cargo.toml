@@ -9,6 +9,8 @@ rust-version.workspace = true
 [dependencies]
 # Thư mục dữ liệu chuẩn của từng HĐH (AGENTS.md §4). MIT/Apache-2.0, nhỏ.
 directories = "6"
+# Giải mã + thu nhỏ ảnh bài (MIT/Apache-2.0). Đã có sẵn trong cây phụ thuộc của Slint (jpeg, png); thêm webp.
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 news-core.workspace = true
 # winit 0.30 để kéo/đổi cỡ cửa sổ không viền và đọc danh sách màn hình.
 slint = { workspace = true, features = ["unstable-winit-030"] }

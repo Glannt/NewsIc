@@ -10,10 +10,11 @@ pub const INTERVAL_HOURS: [i32; 3] = [6, 12, 24];
 pub const DEFAULT_RETENTION_DAYS: i32 = 30;
 pub const DEFAULT_INTERVAL_HOURS: i32 = 24;
 
-/// Đến hạn dọn chưa: chưa dọn lần nào, hoặc đã qua `interval_hours` từ lần trước.
+/// Đến hạn chạy chưa (dọn tin, làm mới tin): chưa chạy lần nào, đã qua `interval_secs` từ lần trước,
+/// hoặc đồng hồ máy bị lùi.
 #[must_use]
-pub fn due(last_run: Option<i64>, interval_hours: i32, now: i64) -> bool {
-    last_run.is_none_or(|t| now - t >= i64::from(interval_hours) * 3600 || now < t)
+pub fn due(last_run: Option<i64>, interval_secs: i64, now: i64) -> bool {
+    last_run.is_none_or(|t| now - t >= interval_secs || now < t)
 }
 
 /// Mốc thời gian: bài tải trước mốc này bị xoá.
@@ -40,11 +41,11 @@ mod tests {
 
     #[test]
     fn due_after_interval_or_first_run() {
-        assert!(due(None, 24, 1000));
-        assert!(!due(Some(1000), 6, 1000 + 6 * 3600 - 1));
-        assert!(due(Some(1000), 6, 1000 + 6 * 3600));
+        assert!(due(None, 24 * 3600, 1000));
+        assert!(!due(Some(1000), 6 * 3600, 1000 + 6 * 3600 - 1));
+        assert!(due(Some(1000), 6 * 3600, 1000 + 6 * 3600));
         // Đồng hồ máy bị lùi: dọn lại cho chắc.
-        assert!(due(Some(5000), 24, 1000));
+        assert!(due(Some(5000), 24 * 3600, 1000));
     }
 
     #[test]

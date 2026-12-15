@@ -6,6 +6,9 @@ use std::fmt;
 use std::io::Read;
 use std::time::Duration;
 
+use reqwest::StatusCode;
+use reqwest::header::{CONTENT_TYPE, ETAG, IF_MODIFIED_SINCE, IF_NONE_MATCH, LAST_MODIFIED};
+
 /// User-Agent ghi rõ tên app (AGENTS.md §3).
 pub const USER_AGENT: &str = concat!(
     "Newsic/",
@@ -36,6 +39,8 @@ pub enum FeedError {
     Status(u16),
     TooLarge,
     Invalid(String),
+    /// Link ảnh trả về thứ không phải ảnh.
+    NotImage,
 }
 
 impl fmt::Display for FeedError {
@@ -48,6 +53,7 @@ impl fmt::Display for FeedError {
             Self::Status(code) => write!(f, "Máy chủ trả mã {code}"),
             Self::TooLarge => write!(f, "Feed quá lớn (trên {} MB)", MAX_BYTES / 1024 / 1024),
             Self::Invalid(_) => f.write_str("Không phải RSS hoặc Atom hợp lệ"),
+            Self::NotImage => f.write_str("Không phải ảnh"),
         }
     }
 }
@@ -132,6 +138,23 @@ fn first_img_src(html: &str) -> Option<String> {
     Some(rest[start..start + end].replace("&amp;", "&"))
 }
 
+/// Dấu phiên bản máy chủ gửi kèm feed; gửi lại ở lần sau để khỏi tải lại khi feed chưa đổi (T5).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Validators {
+    pub etag: Option<String>,
+    pub last_modified: Option<String>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Fetched {
+    /// 304: feed chưa đổi từ lần trước.
+    NotModified,
+    Feed {
+        items: Vec<FeedItem>,
+        validators: Validators,
+    },
+}
+
 /// Máy khách HTTP dùng lại cho nhiều feed: User-Agent của app, timeout, theo chuyển hướng.
 pub struct Fetcher {
     client: reqwest::blocking::Client,
@@ -149,25 +172,71 @@ impl Fetcher {
         Ok(Self { client })
     }
 
-    /// Tải và phân tích một feed. Chạy trên luồng nền, không gọi từ luồng UI.
+    /// Tải và phân tích một feed, gửi `If-None-Match` / `If-Modified-Since` nếu có.
+    /// Chạy trên luồng nền, không gọi từ luồng UI.
     ///
     /// # Errors
-    /// Lỗi mạng, mã HTTP khác 2xx, quá `MAX_BYTES`, hoặc không phải feed.
-    pub fn fetch(&self, url: &str) -> Result<Vec<FeedItem>, FeedError> {
-        let resp = self.client.get(url).send().map_err(FeedError::Network)?;
-        let status = resp.status();
-        if !status.is_success() {
-            return Err(FeedError::Status(status.as_u16()));
+    /// Lỗi mạng, mã HTTP khác 2xx/304, quá `MAX_BYTES`, hoặc không phải feed.
+    pub fn fetch(&self, url: &str, prev: &Validators) -> Result<Fetched, FeedError> {
+        let mut req = self.client.get(url);
+        if let Some(v) = &prev.etag {
+            req = req.header(IF_NONE_MATCH, v);
         }
-        let mut body = Vec::new();
-        resp.take(MAX_BYTES + 1)
-            .read_to_end(&mut body)
-            .map_err(|e| FeedError::Invalid(e.to_string()))?;
-        if body.len() as u64 > MAX_BYTES {
-            return Err(FeedError::TooLarge);
+        if let Some(v) = &prev.last_modified {
+            req = req.header(IF_MODIFIED_SINCE, v);
         }
-        parse(&body)
+        let resp = req.send().map_err(FeedError::Network)?;
+        if resp.status() == StatusCode::NOT_MODIFIED {
+            return Ok(Fetched::NotModified);
+        }
+        let header = |name| {
+            resp.headers()
+                .get(name)
+                .and_then(|v| v.to_str().ok())
+                .map(str::to_owned)
+        };
+        let validators = Validators {
+            etag: header(ETAG),
+            last_modified: header(LAST_MODIFIED),
+        };
+        let items = parse(&body(resp)?)?;
+        Ok(Fetched::Feed { items, validators })
     }
+
+    /// Tải ảnh (để làm ảnh thu nhỏ). Chạy trên luồng nền.
+    ///
+    /// # Errors
+    /// Lỗi mạng, mã HTTP khác 2xx, quá `MAX_BYTES`, hoặc máy chủ không trả `image/*`.
+    pub fn image(&self, url: &str) -> Result<Vec<u8>, FeedError> {
+        let resp = self.client.get(url).send().map_err(FeedError::Network)?;
+        let is_image = resp
+            .headers()
+            .get(CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            .is_some_and(|t| t.starts_with("image/"));
+        let bytes = body(resp)?;
+        if is_image {
+            Ok(bytes)
+        } else {
+            Err(FeedError::NotImage)
+        }
+    }
+}
+
+/// Thân phản hồi 2xx, tối đa `MAX_BYTES`.
+fn body(resp: reqwest::blocking::Response) -> Result<Vec<u8>, FeedError> {
+    let status = resp.status();
+    if !status.is_success() {
+        return Err(FeedError::Status(status.as_u16()));
+    }
+    let mut body = Vec::new();
+    resp.take(MAX_BYTES + 1)
+        .read_to_end(&mut body)
+        .map_err(|e| FeedError::Invalid(e.to_string()))?;
+    if body.len() as u64 > MAX_BYTES {
+        return Err(FeedError::TooLarge);
+    }
+    Ok(body)
 }
 
 #[cfg(test)]
@@ -211,6 +280,57 @@ mod tests {
         assert_eq!(items[0].summary.as_deref(), Some("Dây chuyền tự động."));
         assert_eq!(items[0].image, None);
         assert_eq!(items[0].categories, ["tu-dong-hoa"]);
+    }
+
+    /// Máy chủ HTTP một lần trên 127.0.0.1: trả 304 nếu nhận đúng `If-None-Match`, ngược lại trả feed.
+    fn serve_once() -> String {
+        use std::io::{BufRead, BufReader, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            for stream in listener.incoming().take(2) {
+                let mut stream = stream.unwrap();
+                let mut reader = BufReader::new(stream.try_clone().unwrap());
+                let mut cached = false;
+                let mut line = String::new();
+                while reader.read_line(&mut line).unwrap() > 2 {
+                    cached |= line
+                        .to_ascii_lowercase()
+                        .starts_with("if-none-match: \"v1\"");
+                    line.clear();
+                }
+                let reply = if cached {
+                    "HTTP/1.1 304 Not Modified\r\nContent-Length: 0\r\n\r\n".to_owned()
+                } else {
+                    format!(
+                        "HTTP/1.1 200 OK\r\nETag: \"v1\"\r\nContent-Length: {}\r\n\r\n",
+                        ATOM.len()
+                    )
+                };
+                stream.write_all(reply.as_bytes()).unwrap();
+                if !cached {
+                    stream.write_all(ATOM).unwrap();
+                }
+            }
+        });
+        format!("http://{addr}/feed")
+    }
+
+    #[test]
+    fn second_fetch_with_etag_is_not_modified() {
+        let url = serve_once();
+        let fetcher = Fetcher::new().unwrap();
+        let Fetched::Feed { items, validators } =
+            fetcher.fetch(&url, &Validators::default()).unwrap()
+        else {
+            panic!("lần đầu phải tải feed");
+        };
+        assert_eq!(items.len(), 1);
+        assert_eq!(validators.etag.as_deref(), Some("\"v1\""));
+        assert_eq!(
+            fetcher.fetch(&url, &validators).unwrap(),
+            Fetched::NotModified
+        );
     }
 
     #[test]

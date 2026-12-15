@@ -1,13 +1,21 @@
-//! Tải feed của các nguồn rồi lưu bài vào SQLite (T1, P1-02). Chạy trên luồng nền.
+//! Tải feed của các nguồn rồi lưu bài vào SQLite (T1, T5), làm ảnh thu nhỏ. Chạy trên luồng nền.
 
+use std::path::Path;
 use std::time::{Duration, Instant};
 
-use news_core::feed::{FeedItem, Fetcher};
+use news_core::feed::{FeedItem, Fetched, Fetcher, Validators};
 use news_core::topic::classify;
 use storage::{Db, Source};
 
 /// Giãn cách hai yêu cầu liên tiếp tới cùng máy chủ (spec: tối đa 1 yêu cầu mỗi 2–3 giây).
 const SAME_HOST_GAP: Duration = Duration::from_secs(2);
+
+/// Chu kỳ làm mới chọn được trong Cài đặt (phút); spec T5: mặc định 15 phút với RSS.
+pub const MINUTES: [i32; 3] = [15, 30, 60];
+pub const DEFAULT_MINUTES: i32 = 15;
+
+/// Chỉ làm ảnh thu nhỏ cho chừng này bài mới nhất mỗi lần.
+const THUMB_LIMIT: u32 = 200;
 
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Outcome {
@@ -63,7 +71,8 @@ pub fn to_articles(source_id: i64, items: Vec<FeedItem>, now: i64) -> Vec<storag
         .collect()
 }
 
-/// Tải lần lượt từng nguồn; ghi lỗi của nguồn hỏng, xoá lỗi cũ của nguồn tải được.
+/// Tải lần lượt từng nguồn (có điều kiện theo `ETag` / `Last-Modified`); ghi lỗi của nguồn hỏng, xoá lỗi cũ
+/// của nguồn tải được.
 ///
 /// # Errors
 /// Lỗi SQLite (lỗi mạng của một nguồn không làm dừng các nguồn khác).
@@ -87,12 +96,22 @@ pub fn fetch_all(db: &mut Db, sources: &[Source], now: i64) -> storage::Result<O
         {
             std::thread::sleep(SAME_HOST_GAP.saturating_sub(at.elapsed()));
         }
-        let result = fetcher.fetch(&s.url);
+        let prev = Validators {
+            etag: s.etag.clone(),
+            last_modified: s.last_modified.clone(),
+        };
+        let result = fetcher.fetch(&s.url, &prev);
         last = Some((h, Instant::now()));
         match result {
-            Ok(items) => {
+            Ok(Fetched::NotModified) => db.set_source_error(s.id, None)?,
+            Ok(Fetched::Feed { items, validators }) => {
                 out.added += db.insert_articles(&to_articles(s.id, items, now))?;
                 db.set_source_error(s.id, None)?;
+                db.set_source_validators(
+                    s.id,
+                    validators.etag.as_deref(),
+                    validators.last_modified.as_deref(),
+                )?;
             }
             Err(e) => {
                 out.failed += 1;
@@ -101,6 +120,22 @@ pub fn fetch_all(db: &mut Db, sources: &[Source], now: i64) -> storage::Result<O
         }
     }
     Ok(out)
+}
+
+/// Làm ảnh thu nhỏ còn thiếu cho các bài mới nhất; trả số ảnh làm được.
+///
+/// # Errors
+/// Lỗi SQLite khi đọc danh sách bài.
+pub fn fill_thumbs(db: &Db, dir: &Path) -> storage::Result<usize> {
+    let Ok(fetcher) = Fetcher::new() else {
+        return Ok(0);
+    };
+    let urls: Vec<String> = db
+        .articles(THUMB_LIMIT)?
+        .into_iter()
+        .filter_map(|a| a.image)
+        .collect();
+    Ok(crate::thumbs::fill(&fetcher, dir, &urls))
 }
 
 #[cfg(test)]

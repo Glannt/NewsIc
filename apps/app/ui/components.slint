@@ -7,6 +7,8 @@ export struct Article {
     meta: string,
     // Màu nền ô ảnh giữ chỗ (0–3) cho tới khi có ảnh thật.
     tone: int,
+    // Ảnh thu nhỏ (rỗng nếu bài không có ảnh hoặc chưa tải xong).
+    thumb: image,
 }
 
 // Bài nhạc (mẫu cho tới giai đoạn 4). `tone` chọn màu ảnh bìa giữ chỗ.
@@ -99,6 +101,8 @@ export component Placeholder inherits Rectangle {
     in property <int> tone;
     in property <image> icon: @image-url("icons/news.svg");
     in property <length> icon-size: 32px;
+    // Ảnh thật (nếu có) phủ lên ô giữ chỗ.
+    in property <image> photo;
     border-radius: 10px;
     clip: true;
     background: tone == 1
@@ -108,11 +112,17 @@ export component Placeholder inherits Rectangle {
             : tone == 3
                 ? @linear-gradient(135deg, #A8D8C1 0%, #4FA37F 100%)
                 : Theme.placeholder;
-    Icon {
+    if root.photo.width == 0 : Icon {
         source: root.icon;
         width: root.icon-size;
         height: root.icon-size;
         tint: root.tone == 0 ? Theme.muted : #FFFFFFCC;
+    }
+    if root.photo.width > 0 : Image {
+        width: parent.width;
+        height: parent.height;
+        source: root.photo;
+        image-fit: cover;
     }
 }
 
@@ -124,6 +134,7 @@ export component ArticleCard inherits Surface {
         spacing: 10px;
         Placeholder {
             tone: root.article.tone;
+            photo: root.article.thumb;
             min-height: 80px;
             vertical-stretch: 1;
         }
@@ -153,19 +164,6 @@ export component ArticleCard inherits Surface {
     TouchArea {
         mouse-cursor: pointer;
         clicked => { root.open(); }
-    }
-}
-
-export component Waveform inherits HorizontalLayout {
-    in property <brush> color: Theme.muted;
-    spacing: 3px;
-    alignment: start;
-    for h in [6, 10, 14, 9, 18, 12, 20, 8, 15, 11, 22, 13, 9, 17, 10, 19, 7, 14, 11, 16, 8, 12, 18, 9, 13, 7, 10, 15, 6, 11] : Rectangle {
-        y: (parent.height - self.height) / 2;
-        width: 2px;
-        height: h * 1px;
-        border-radius: 1px;
-        background: root.color;
     }
 }
 
@@ -207,6 +205,7 @@ export component NewsList inherits VerticalLayout {
     in property <[Article]> items;
     // Trạng thái lần tải gần nhất ("Đang tải…", "Đã tải N bài mới").
     in property <string> status;
+    callback refresh();
     padding: 24px;
     spacing: 14px;
     HorizontalLayout {
@@ -224,6 +223,12 @@ export component NewsList inherits VerticalLayout {
             vertical-alignment: center;
             horizontal-stretch: 1;
         }
+        IconButton {
+            icon: @image-url("icons/refresh.svg");
+            size: 32px;
+            tint: Theme.muted;
+            clicked => { root.refresh(); }
+        }
     }
     if root.items.length == 0 : Text {
         text: "Chưa có bài nào. Thêm nguồn RSS trong Cài đặt.";
@@ -236,18 +241,19 @@ export component NewsList inherits VerticalLayout {
             width: parent.width;
             spacing: 8px;
             for a in root.items : Surface {
-                height: 56px;
+                height: 72px;
                 radius: 10px;
                 HorizontalLayout {
-                    padding-left: 16px;
+                    padding: 8px;
                     padding-right: 16px;
-                    spacing: 12px;
-                    Rectangle {
-                        y: (parent.height - self.height) / 2;
-                        width: 6px;
-                        height: 28px;
-                        border-radius: 3px;
-                        background: Theme.accent;
+                    spacing: 14px;
+                    // Ảnh thu nhỏ khung 16:10, không có ảnh thì ô màu giữ chỗ.
+                    Placeholder {
+                        width: 90px;
+                        border-radius: 7px;
+                        tone: a.tone;
+                        photo: a.thumb;
+                        icon-size: 20px;
                     }
                     VerticalLayout {
                         alignment: center;
