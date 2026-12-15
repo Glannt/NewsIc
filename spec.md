@@ -107,7 +107,9 @@ Lưới tin có 12 cột; bố cục lưu tự động sau mỗi lần kéo. App
 
 Đảo nhạc là cửa sổ riêng, nằm giữa mép trên màn hình và luôn ở trên các cửa sổ khác. Đóng cửa sổ chính thì app thu xuống khay hệ thống và đảo vẫn hiện khi có nhạc.
 
-**Trang cài đặt:** thanh bên có tab "Cài đặt chung" và "Chỉnh màn hình" (T12). Mỗi mục cài đặt là một hàng: tiêu đề và mô tả bên trái, điều khiển bên phải. Cài đặt chung gồm: nguồn tin (dán link, danh sách nguồn có nút xoá), chủ đề giao diện (Sáng, Tối, Theo hệ thống), phong cách nền (Phẳng, Gradient mềm, Kính mờ).
+**Trang cài đặt:** thanh bên có tab "Cài đặt chung" và "Chỉnh màn hình" (T12). Mỗi mục cài đặt là một hàng: tiêu đề và mô tả bên trái, điều khiển bên phải. Cài đặt chung gồm: nguồn tin (dán link, danh sách nguồn có nút xoá); giao diện (nhóm tab chỉ có biểu tượng: sáng, tối, theo hệ thống); nền (nhóm tab: Trơn, Chuyển màu, Kính mờ); giữ tin trong 7 / 30 / 90 ngày; lịch dọn tin cũ mỗi 6 giờ / 12 giờ / mỗi ngày kèm nút "Dọn ngay" và thời điểm dọn gần nhất. Dọn tin chạy trong app (kiểm lúc mở và mỗi 10 phút, dọn trên luồng nền), xoá bài tải về quá hạn trừ bài đã lưu (T7), rồi thu hồi dung lượng file CSDL. Mọi thay đổi lưu ngay vào SQLite.
+
+**Cửa sổ chính không viền:** app tự vẽ thanh tiêu đề (kéo để dời, nhấn đúp để phóng to, nút thu nhỏ / phóng to / đóng) và tự xử lý kéo mép để đổi cỡ, để nền phủ cả thanh tiêu đề, thanh bên và thanh nhạc. Xem `docs/adr/ADR-004-frameless-window.md`.
 
 **Đọc bài trong app (chưa nằm trong phạm vi):** RSS chỉ có tiêu đề, ảnh, một câu tóm tắt và link (đã kiểm feed VnExpress ngày 2026-12-15). Thân bài VnExpress nằm sẵn trong HTML tĩnh nên lấy được bằng tải trang + `scraper` + ammonia, không cần WebView. Trang nào chỉ hiện nội dung bằng JavaScript thì xử lý như T10 (mở trình duyệt). Các báo khác: `PENDING_CONFIRMATION`, kiểm khi thêm nguồn.
 

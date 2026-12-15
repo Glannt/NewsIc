@@ -2,181 +2,38 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod board;
+mod cleanup;
+mod state;
+mod window_state;
 
 use std::cell::RefCell;
+use std::path::PathBuf;
 use std::rc::Rc;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use board::{Mode, Page, Panel, Rect};
-use news_core::topic::{Topic, classify};
+use board::Mode;
+use news_core::topic::Topic;
+use slint::winit_030::{WinitWindowAccessor, winit};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use state::State;
+use storage::Db;
+use window_state::{Bounds, WinState};
 
 slint::include_modules!();
 
-fn article(title: &str, category: &str, minutes: i32, tone: i32) -> Article {
-    Article {
-        title: title.into(),
-        category: category.into(),
-        minutes,
-        tone,
-    }
+type Shared = Rc<RefCell<State>>;
+
+fn now() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
 }
 
-fn track(title: &str, artist: &str) -> Track {
-    Track {
-        title: title.into(),
-        artist: artist.into(),
-    }
-}
-
-/// Bài đã lấy về (tiêu đề, tóm tắt, link).
-struct Headline {
-    title: &'static str,
-    summary: &'static str,
-    link: &'static str,
-}
-
-struct State {
-    pages: Vec<Page>,
-    sources: Vec<SourceData>,
-    headlines: Vec<Headline>,
-}
-
-fn panel(topic: Topic, x: i32, y: i32, w: i32, h: i32) -> Panel {
-    Panel {
-        title: topic.label().into(),
-        topic,
-        rect: Rect::new(x, y, w, h),
-    }
-}
-
-impl State {
-    // shortcut: bố cục, nguồn và bài mẫu; thay bằng SQLite (P1-01) và tin lấy từ feed (P1-02).
-    fn sample() -> Self {
-        let h = |title, summary, link| Headline {
-            title,
-            summary,
-            link,
-        };
-        Self {
-            pages: vec![
-                Page {
-                    title: "Tin chính".into(),
-                    panels: vec![
-                        panel(Topic::Technology, 0, 0, 6, 2),
-                        panel(Topic::Economy, 6, 0, 6, 2),
-                        panel(Topic::Politics, 0, 2, 4, 2),
-                        panel(Topic::World, 4, 2, 4, 2),
-                        panel(Topic::Other, 8, 2, 4, 2),
-                    ],
-                },
-                Page {
-                    title: "Đời sống".into(),
-                    panels: vec![
-                        panel(Topic::Sports, 0, 0, 4, 2),
-                        panel(Topic::Culture, 4, 0, 4, 2),
-                        panel(Topic::Health, 8, 0, 4, 2),
-                        panel(Topic::Education, 0, 2, 6, 2),
-                        panel(Topic::Automation, 6, 2, 6, 2),
-                    ],
-                },
-            ],
-            sources: vec![
-                SourceData {
-                    name: "VnExpress Số hoá".into(),
-                    url: "https://vnexpress.net/rss/so-hoa.rss".into(),
-                },
-                SourceData {
-                    name: "VnExpress Kinh doanh".into(),
-                    url: "https://vnexpress.net/rss/kinh-doanh.rss".into(),
-                },
-            ],
-            headlines: vec![
-                h(
-                    "Trí tuệ nhân tạo thế hệ mới định hình tương lai công nghệ",
-                    "Chip AI mới cho điện thoại",
-                    "",
-                ),
-                h(
-                    "Phát hiện đoạn tường Vạn lý Trường thành mới ở Bắc Kinh",
-                    "Đội khảo cổ khai quật tiền đồn",
-                    "",
-                ),
-                h(
-                    "Lãi suất tiết kiệm tiếp tục giảm",
-                    "Nhiều ngân hàng điều chỉnh biểu lãi suất",
-                    "",
-                ),
-                h("Kinh tế số Việt Nam tăng trưởng ấn tượng trong năm", "", ""),
-                h(
-                    "Quốc hội thông qua luật dữ liệu",
-                    "Đại biểu biểu quyết tán thành",
-                    "",
-                ),
-                h("Tổng thống Mỹ thăm châu Âu", "", ""),
-                h(
-                    "Đội tuyển giành chiến thắng ở trận mở màn",
-                    "Huấn luyện viên hài lòng",
-                    "",
-                ),
-                h(
-                    "Robot thay người trong dây chuyền lắp ráp",
-                    "Nhà máy thông minh ở Bắc Ninh",
-                    "",
-                ),
-                h("Bệnh viện mở khoa dinh dưỡng mới", "", ""),
-                h("Tuyển sinh đại học năm 2027 có gì mới", "", ""),
-                h("Một ngày ở phố cổ", "", ""),
-                h(
-                    "Giá vàng lập đỉnh mới",
-                    "",
-                    "https://vnexpress.net/kinh-doanh/gia-vang-1.html",
-                ),
-            ],
-        }
-    }
-
-    /// Xếp bài vào khu theo chủ đề rồi đổi sang dữ liệu cho giao diện.
-    fn page_data(&self) -> Vec<PageData> {
-        let mut items: Vec<Vec<Vec<SharedString>>> = self
-            .pages
-            .iter()
-            .map(|p| vec![Vec::new(); p.panels.len()])
-            .collect();
-        for a in &self.headlines {
-            let topic = classify(a.title, a.summary, &[], a.link);
-            if let Some((pi, i)) = board::route(&self.pages, topic) {
-                items[pi][i].push(a.title.into());
-            }
-        }
-        self.pages
-            .iter()
-            .zip(items)
-            .map(|(page, items)| PageData {
-                title: page.title.as_str().into(),
-                rows: page.rows(),
-                panels: ModelRc::new(VecModel::from(
-                    page.panels
-                        .iter()
-                        .zip(items)
-                        .map(|(p, items)| PanelData {
-                            title: p.title.as_str().into(),
-                            topic: p.topic.label().into(),
-                            x: p.rect.x,
-                            y: p.rect.y,
-                            w: p.rect.w,
-                            h: p.rect.h,
-                            items: ModelRc::new(VecModel::from(items)),
-                        })
-                        .collect::<Vec<_>>(),
-                )),
-            })
-            .collect()
-    }
-
-    fn panel_mut(&mut self, page: i32, index: i32) -> Option<&mut Panel> {
-        let page = self.pages.get_mut(usize::try_from(page).ok()?)?;
-        page.panels.get_mut(usize::try_from(index).ok()?)
-    }
+/// `newsic.db` trong thư mục dữ liệu của người dùng (`%APPDATA%\Newsic\data`, `~/.local/share/newsic`).
+fn db_path() -> Option<PathBuf> {
+    let dirs = directories::ProjectDirs::from("", "", "Newsic")?;
+    std::fs::create_dir_all(dirs.data_dir()).ok()?;
+    Some(dirs.data_dir().join("newsic.db"))
 }
 
 /// Kiểm tra link nguồn người dùng dán vào; trả tên hiển thị (tên miền).
@@ -193,145 +50,529 @@ fn source_name(url: &str) -> Result<String, &'static str> {
     Ok(host.trim_start_matches("www.").to_owned())
 }
 
-fn refresh(ui: &MainWindow, state: &State) {
-    ui.set_pages(ModelRc::new(VecModel::from(state.page_data())));
-    ui.set_sources(ModelRc::new(VecModel::from(state.sources.clone())));
+/// Ghi lỗi lên thanh trên thay vì nuốt.
+fn report<T>(ui: &MainWindow, what: &str, r: storage::Result<T>) -> Option<T> {
+    match r {
+        Ok(v) => Some(v),
+        Err(e) => {
+            ui.set_error_text(format!("Lỗi {what}: {e}").into());
+            None
+        }
+    }
 }
 
-fn main() -> Result<(), slint::PlatformError> {
-    let ui = MainWindow::new()?;
-    let state = Rc::new(RefCell::new(State::sample()));
+fn refresh(ui: &MainWindow, st: &State) {
+    let t = now();
+    let articles = st.article_data(t);
+    if let Some(hero) = articles.first() {
+        ui.set_hero(hero.clone());
+    }
+    ui.set_articles(ModelRc::new(VecModel::from(
+        articles.iter().skip(1).take(3).cloned().collect::<Vec<_>>(),
+    )));
+    ui.set_recent(ModelRc::new(VecModel::from(articles)));
+    ui.set_pages(ModelRc::new(VecModel::from(st.page_data())));
+    ui.set_sources(ModelRc::new(VecModel::from(st.source_data())));
+    let last = st
+        .db
+        .setting("cleanup.last_run")
+        .ok()
+        .flatten()
+        .and_then(|v| v.parse().ok());
+    let removed = st
+        .db
+        .setting("cleanup.last_removed")
+        .ok()
+        .flatten()
+        .unwrap_or_default();
+    ui.set_cleanup_status(
+        match last {
+            Some(l) => format!(
+                "Lần dọn cuối: {} · đã xoá {removed} bài.",
+                cleanup::ago(l, t)
+            ),
+            None => "Chưa dọn lần nào.".into(),
+        }
+        .into(),
+    );
+}
 
-    // shortcut: dữ liệu mẫu cho trang chủ và trình phát; thay ở P1 (tin) và P4 (nhạc).
-    ui.set_hero(article(
-        "Trí tuệ nhân tạo thế hệ mới định hình tương lai công nghệ",
-        "Công nghệ",
-        5,
-        2,
-    ));
-    ui.set_articles(ModelRc::new(VecModel::from(vec![
-        article(
-            "Lễ hội văn hoá Hà Nội thu hút hàng nghìn người tham quan",
-            "Văn hoá",
-            3,
-            1,
-        ),
-        article(
-            "Kinh tế số Việt Nam tăng trưởng ấn tượng trong năm",
-            "Kinh tế",
-            4,
-            0,
-        ),
-        article(
-            "Đội tuyển giành chiến thắng ở trận mở màn",
-            "Thể thao",
-            2,
-            3,
-        ),
-    ])));
+// ---- giao diện sáng/tối, nền ----
+
+fn load_appearance(ui: &MainWindow, db: &Db) {
+    let theme = ui.global::<Theme>();
+    match db.setting("theme.mode").ok().flatten().as_deref() {
+        Some("dark") => theme.set_mode(ThemeMode::Dark),
+        Some("system") => theme.set_mode(ThemeMode::System),
+        _ => theme.set_mode(ThemeMode::Light),
+    }
+    match db.setting("theme.surface").ok().flatten().as_deref() {
+        Some("mesh") => theme.set_surface(SurfaceStyle::Mesh),
+        Some("frosted") => theme.set_surface(SurfaceStyle::Frosted),
+        _ => theme.set_surface(SurfaceStyle::Flat),
+    }
+}
+
+fn save_appearance(ui: &MainWindow, db: &Db) -> storage::Result<()> {
+    let theme = ui.global::<Theme>();
+    let mode = match theme.get_mode() {
+        ThemeMode::Dark => "dark",
+        ThemeMode::System => "system",
+        ThemeMode::Light => "light",
+    };
+    let surface = match theme.get_surface() {
+        SurfaceStyle::Mesh => "mesh",
+        SurfaceStyle::Frosted => "frosted",
+        SurfaceStyle::Flat => "flat",
+    };
+    db.set_setting("theme.mode", mode)?;
+    db.set_setting("theme.surface", surface)
+}
+
+// ---- cửa sổ ----
+
+/// Lần đầu ở giữa màn hình chính; sau đó khôi phục kích thước, vị trí, phóng to đã lưu.
+fn restore_window(ui: &MainWindow, saved: Option<WinState>) -> bool {
+    let window = ui.window();
+    let placed = window.with_winit_window(|w| {
+        let primary = w.primary_monitor().or_else(|| w.current_monitor());
+        let scale = primary
+            .as_ref()
+            .map_or(1.0, winit::monitor::MonitorHandle::scale_factor);
+        let rect = |m: &winit::monitor::MonitorHandle| {
+            let (p, s) = (m.position(), m.size());
+            Bounds {
+                x: p.x,
+                y: p.y,
+                w: i32::try_from(s.width).unwrap_or(i32::MAX),
+                h: i32::try_from(s.height).unwrap_or(i32::MAX),
+            }
+        };
+        let mut monitors: Vec<Bounds> = primary.iter().map(rect).collect();
+        monitors.extend(w.available_monitors().map(|m| rect(&m)));
+        #[allow(clippy::cast_possible_truncation, reason = "kích thước cửa sổ, nhỏ")]
+        let px = |logical: f64| (logical * scale).round() as i32;
+        window_state::placement(
+            saved,
+            &monitors,
+            (px(1280.0), px(760.0)),
+            (px(1080.0), px(660.0)),
+        )
+    });
+    let Some(p) = placed else { return false };
+    // Qua winit, không qua `Window::set_size` của Slint (cái đó ghim kích thước, chặn phóng to).
+    window.with_winit_window(|w| {
+        w.set_outer_position(winit::dpi::PhysicalPosition::new(p.bounds.x, p.bounds.y));
+        let _ = w.request_inner_size(winit::dpi::PhysicalSize::new(
+            u32::try_from(p.bounds.w).unwrap_or(1280),
+            u32::try_from(p.bounds.h).unwrap_or(760),
+        ));
+        w.set_maximized(p.maximized);
+    });
+    true
+}
+
+/// Cửa sổ winit chỉ có sau khi vòng sự kiện chạy: thử lại mỗi 10 ms, tối đa 1 giây.
+fn place_when_ready(weak: slint::Weak<MainWindow>, saved: Option<WinState>, tries: u32) {
+    slint::Timer::single_shot(Duration::from_millis(10), move || {
+        if let Some(ui) = weak.upgrade()
+            && !restore_window(&ui, saved)
+            && tries < 100
+        {
+            place_when_ready(weak, saved, tries + 1);
+        }
+    });
+}
+
+/// Lưu trạng thái cửa sổ. Khi đang phóng to, giữ kích thước thường đã lưu trước đó.
+fn save_window(ui: &MainWindow, db: &Db) -> storage::Result<()> {
+    let window = ui.window();
+    let maximized = window
+        .with_winit_window(winit::window::Window::is_maximized)
+        .unwrap_or(false);
+    let previous = db
+        .setting("window.main")?
+        .as_deref()
+        .and_then(WinState::decode);
+    let bounds = match previous {
+        Some(prev) if maximized => prev.bounds,
+        _ => {
+            let (p, s) = (window.position(), window.size());
+            Bounds {
+                x: p.x,
+                y: p.y,
+                w: i32::try_from(s.width).unwrap_or(i32::MAX),
+                h: i32::try_from(s.height).unwrap_or(i32::MAX),
+            }
+        }
+    };
+    db.set_setting("window.main", &WinState { bounds, maximized }.encode())
+}
+
+fn wire_window(ui: &MainWindow, state: &Shared) {
+    let weak = ui.as_weak();
+    ui.on_start_drag(move || {
+        if let Some(ui) = weak.upgrade() {
+            ui.window().with_winit_window(|w| w.drag_window().ok());
+        }
+    });
+    let weak = ui.as_weak();
+    ui.on_start_resize(move |dir| {
+        use winit::window::ResizeDirection as D;
+        let d = match dir {
+            0 => D::North,
+            1 => D::NorthEast,
+            2 => D::East,
+            3 => D::SouthEast,
+            4 => D::South,
+            5 => D::SouthWest,
+            6 => D::West,
+            _ => D::NorthWest,
+        };
+        if let Some(ui) = weak.upgrade() {
+            ui.window()
+                .with_winit_window(|w| w.drag_resize_window(d).ok());
+        }
+    });
+    let weak = ui.as_weak();
+    ui.on_toggle_maximize(move || {
+        if let Some(ui) = weak.upgrade() {
+            ui.window()
+                .with_winit_window(|w| w.set_maximized(!w.is_maximized()));
+        }
+    });
+    let weak = ui.as_weak();
+    ui.on_minimize_window(move || {
+        if let Some(ui) = weak.upgrade() {
+            ui.window().set_minimized(true);
+        }
+    });
+    // Đóng bằng nút trên thanh trên hoặc Alt+F4: lưu cửa sổ và giao diện trước.
+    let on_close = {
+        let (weak, state) = (ui.as_weak(), state.clone());
+        move || {
+            if let Some(ui) = weak.upgrade() {
+                let st = state.borrow();
+                let _ = report(&ui, "lưu cửa sổ", save_window(&ui, &st.db));
+                let _ = report(&ui, "lưu giao diện", save_appearance(&ui, &st.db));
+            }
+        }
+    };
+    let close = on_close.clone();
+    ui.window().on_close_requested(move || {
+        close();
+        slint::CloseRequestResponse::HideWindow
+    });
+    let weak = ui.as_weak();
+    ui.on_close_window(move || {
+        on_close();
+        if let Some(ui) = weak.upgrade() {
+            let _ = ui.hide();
+        }
+    });
+}
+
+// ---- bố cục, nguồn ----
+
+/// Callback sửa bố cục: chạy `f`, lưu, vẽ lại.
+fn on_layout<A: 'static>(
+    ui: &MainWindow,
+    state: &Shared,
+    f: impl Fn(&mut State, A) + 'static,
+) -> impl Fn(A) + 'static {
+    let (weak, state) = (ui.as_weak(), state.clone());
+    move |args| {
+        let Some(ui) = weak.upgrade() else { return };
+        let mut st = state.borrow_mut();
+        f(&mut st, args);
+        report(&ui, "lưu bố cục", st.save_layout());
+        refresh(&ui, &st);
+    }
+}
+
+fn wire_board(ui: &MainWindow, state: &Shared) {
+    let drag = on_layout(
+        ui,
+        state,
+        |st, (page, index, resize, dx, dy): (i32, i32, bool, i32, i32)| {
+            let mode = if resize { Mode::Resize } else { Mode::Move };
+            if let (Ok(p), Ok(i)) = (usize::try_from(page), usize::try_from(index))
+                && let Some(page) = st.pages.get_mut(p)
+            {
+                page.drag(i, mode, dx, dy);
+            }
+        },
+    );
+    ui.on_panel_drag(move |p, i, r, dx, dy| drag((p, i, r, dx, dy)));
+    let rename = on_layout(
+        ui,
+        state,
+        |st, (page, index, title): (i32, i32, SharedString)| {
+            let title = title.trim();
+            if let Some(p) = st.panel_mut(page, index)
+                && !title.is_empty()
+            {
+                title.clone_into(&mut p.title);
+            }
+        },
+    );
+    ui.on_panel_rename(move |p, i, t| rename((p, i, t)));
+    let cycle = on_layout(ui, state, |st, (page, index): (i32, i32)| {
+        if let Some(p) = st.panel_mut(page, index) {
+            let next = Topic::ALL
+                .iter()
+                .position(|t| *t == p.topic)
+                .map_or(0, |i| i + 1);
+            p.topic = Topic::ALL[next % Topic::ALL.len()];
+        }
+    });
+    ui.on_panel_cycle_topic(move |p, i| cycle((p, i)));
+}
+
+fn wire_sources(ui: &MainWindow, state: &Shared) {
+    let (weak, st) = (ui.as_weak(), state.clone());
+    ui.on_add_source(move |url| {
+        let Some(ui) = weak.upgrade() else { return };
+        let url = url.trim();
+        let mut st = st.borrow_mut();
+        let error = match source_name(url) {
+            Ok(name) => match report(&ui, "thêm nguồn", st.db.add_source(&name, url, now())) {
+                Some(true) => "",
+                Some(false) => "Nguồn này đã có",
+                None => "Không lưu được nguồn",
+            },
+            Err(e) => e,
+        };
+        ui.set_source_error(error.into());
+        report(&ui, "đọc nguồn", st.reload_sources());
+        refresh(&ui, &st);
+    });
+    let (weak, st) = (ui.as_weak(), state.clone());
+    ui.on_remove_source(move |index| {
+        let Some(ui) = weak.upgrade() else { return };
+        let mut st = st.borrow_mut();
+        if let Some(id) = usize::try_from(index)
+            .ok()
+            .and_then(|i| st.sources.get(i))
+            .map(|s| s.id)
+        {
+            report(&ui, "xoá nguồn", st.db.remove_source(id));
+        }
+        report(&ui, "đọc nguồn", st.reload_sources());
+        refresh(&ui, &st);
+    });
+    let (weak, st) = (ui.as_weak(), state.clone());
+    ui.on_appearance_changed(move || {
+        if let Some(ui) = weak.upgrade() {
+            report(&ui, "lưu giao diện", save_appearance(&ui, &st.borrow().db));
+        }
+    });
+}
+
+// ---- dọn tin cũ ----
+
+fn setting_i32(db: &Db, key: &str, default: i32, allowed: &[i32]) -> i32 {
+    db.setting(key)
+        .ok()
+        .flatten()
+        .and_then(|v| v.parse().ok())
+        .filter(|v| allowed.contains(v))
+        .unwrap_or(default)
+}
+
+/// Dọn nếu đến hạn (hoặc `force`). Có file CSDL thì chạy trên luồng nền với kết nối riêng.
+fn run_cleanup(ui: &MainWindow, state: &Shared, path: Option<&PathBuf>, force: bool) {
+    let st = state.borrow();
+    let retention = setting_i32(
+        &st.db,
+        "cleanup.retention_days",
+        cleanup::DEFAULT_RETENTION_DAYS,
+        &cleanup::RETENTION_DAYS,
+    );
+    let hours = setting_i32(
+        &st.db,
+        "cleanup.interval_hours",
+        cleanup::DEFAULT_INTERVAL_HOURS,
+        &cleanup::INTERVAL_HOURS,
+    );
+    let last = st
+        .db
+        .setting("cleanup.last_run")
+        .ok()
+        .flatten()
+        .and_then(|v| v.parse().ok());
+    let t = now();
+    if !force && !cleanup::due(last, hours, t) {
+        return;
+    }
+    let purge = move |db: &Db| -> storage::Result<usize> {
+        let n = db.purge_articles(cleanup::cutoff(retention, t))?;
+        db.compact()?;
+        db.set_setting("cleanup.last_run", &t.to_string())?;
+        db.set_setting("cleanup.last_removed", &n.to_string())?;
+        Ok(n)
+    };
+    let Some(path) = path.cloned() else {
+        // CSDL trong bộ nhớ (không mở được file): dọn ngay, dữ liệu nhỏ.
+        report(ui, "dọn tin cũ", purge(&st.db));
+        drop(st);
+        let mut st = state.borrow_mut();
+        report(ui, "đọc bài", st.reload_articles());
+        refresh(ui, &st);
+        return;
+    };
+    let weak = ui.as_weak();
+    std::thread::spawn(move || {
+        let error = Db::open(&path)
+            .and_then(|db| purge(&db))
+            .err()
+            .map(|e| e.to_string());
+        let _ = weak.upgrade_in_event_loop(move |ui| {
+            ui.invoke_cleanup_finished(error.unwrap_or_default().into());
+        });
+    });
+}
+
+fn wire_cleanup(ui: &MainWindow, state: &Shared, path: Option<&PathBuf>) -> slint::Timer {
+    {
+        let st = state.borrow();
+        ui.set_retention_days(setting_i32(
+            &st.db,
+            "cleanup.retention_days",
+            cleanup::DEFAULT_RETENTION_DAYS,
+            &cleanup::RETENTION_DAYS,
+        ));
+        ui.set_cleanup_hours(setting_i32(
+            &st.db,
+            "cleanup.interval_hours",
+            cleanup::DEFAULT_INTERVAL_HOURS,
+            &cleanup::INTERVAL_HOURS,
+        ));
+    }
+    let (weak, st) = (ui.as_weak(), state.clone());
+    ui.on_set_retention(move |d| {
+        if let Some(ui) = weak.upgrade() {
+            ui.set_retention_days(d);
+            report(
+                &ui,
+                "lưu cài đặt",
+                st.borrow()
+                    .db
+                    .set_setting("cleanup.retention_days", &d.to_string()),
+            );
+        }
+    });
+    let (weak, st) = (ui.as_weak(), state.clone());
+    ui.on_set_cleanup_hours(move |h| {
+        if let Some(ui) = weak.upgrade() {
+            ui.set_cleanup_hours(h);
+            report(
+                &ui,
+                "lưu cài đặt",
+                st.borrow()
+                    .db
+                    .set_setting("cleanup.interval_hours", &h.to_string()),
+            );
+        }
+    });
+    let (weak, st, p) = (ui.as_weak(), state.clone(), path.cloned());
+    ui.on_cleanup_now(move || {
+        if let Some(ui) = weak.upgrade() {
+            run_cleanup(&ui, &st, p.as_ref(), true);
+        }
+    });
+    let (weak, st) = (ui.as_weak(), state.clone());
+    ui.on_cleanup_finished(move |error| {
+        let Some(ui) = weak.upgrade() else { return };
+        if !error.is_empty() {
+            ui.set_error_text(format!("Lỗi dọn tin cũ: {error}").into());
+        }
+        let mut st = st.borrow_mut();
+        report(&ui, "đọc bài", st.reload_articles());
+        refresh(&ui, &st);
+    });
+    // Kiểm hạn lúc mở app và mỗi 10 phút.
+    run_cleanup(ui, state, path, false);
+    let timer = slint::Timer::default();
+    let (weak, st, p) = (ui.as_weak(), state.clone(), path.cloned());
+    timer.start(
+        slint::TimerMode::Repeated,
+        Duration::from_secs(600),
+        move || {
+            if let Some(ui) = weak.upgrade() {
+                run_cleanup(&ui, &st, p.as_ref(), false);
+            }
+        },
+    );
+    timer
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // Cần backend winit để kéo/đổi cỡ cửa sổ không viền.
+    slint::BackendSelector::new()
+        .backend_name("winit".into())
+        .select()?;
+    let ui = MainWindow::new()?;
+
+    let path = db_path();
+    let (db, path) = match path.as_deref().map(Db::open) {
+        Some(Ok(db)) => (db, path),
+        failed => {
+            if let Some(Err(e)) = failed {
+                ui.set_error_text(
+                    format!("Không mở được CSDL ({e}); thay đổi sẽ không được lưu").into(),
+                );
+            }
+            (Db::open_in_memory()?, None)
+        }
+    };
+    let state: Shared = Rc::new(RefCell::new(State::load(db, now())?));
+
+    // shortcut: trình phát dùng dữ liệu mẫu; nối với `player` qua IPC ở P0-07 / P4.
     ui.set_playlists(ModelRc::new(VecModel::from(
         ["Lofi sáng", "Acoustic", "Tập trung"]
             .map(SharedString::from)
             .to_vec(),
     )));
-    ui.set_now_playing(track("Morning Lofi", "Coffee & Books"));
+    ui.set_now_playing(Track {
+        title: "Morning Lofi".into(),
+        artist: "Coffee & Books".into(),
+    });
     ui.set_queue(ModelRc::new(VecModel::from(vec![
-        track("Autumn Leaves", "Chill Guitar"),
-        track("Rainy Window", "Lofi Beats"),
-        track("Deep Focus", "Ambient"),
+        Track {
+            title: "Autumn Leaves".into(),
+            artist: "Chill Guitar".into(),
+        },
+        Track {
+            title: "Rainy Window".into(),
+            artist: "Lofi Beats".into(),
+        },
+        Track {
+            title: "Deep Focus".into(),
+            artist: "Ambient".into(),
+        },
     ])));
-    refresh(&ui, &state.borrow());
 
-    wire(&ui, &state);
-    ui.run()
-}
+    let saved_window = {
+        let st = state.borrow();
+        load_appearance(&ui, &st.db);
+        refresh(&ui, &st);
+        st.db
+            .setting("window.main")
+            .ok()
+            .flatten()
+            .as_deref()
+            .and_then(WinState::decode)
+    };
+    wire_window(&ui, &state);
+    wire_board(&ui, &state);
+    wire_sources(&ui, &state);
+    let _cleanup_timer = wire_cleanup(&ui, &state, path.as_ref());
 
-/// Nối callback của giao diện: mỗi callback sửa `state` rồi vẽ lại trang và danh sách nguồn.
-fn wire(ui: &MainWindow, state: &Rc<RefCell<State>>) {
-    ui.on_panel_drag({
-        let state = state.clone();
-        let weak = ui.as_weak();
-        move |page, index, resize, dx, dy| {
-            let mode = if resize { Mode::Resize } else { Mode::Move };
-            if let (Some(ui), Ok(p), Ok(i)) = (
-                weak.upgrade(),
-                usize::try_from(page),
-                usize::try_from(index),
-            ) {
-                if let Some(page) = state.borrow_mut().pages.get_mut(p) {
-                    page.drag(i, mode, dx, dy);
-                }
-                refresh(&ui, &state.borrow());
-            }
-        }
-    });
-    ui.on_panel_rename({
-        let state = state.clone();
-        let weak = ui.as_weak();
-        move |page, index, title| {
-            let title = title.trim();
-            if let Some(ui) = weak.upgrade() {
-                if let Some(p) = state.borrow_mut().panel_mut(page, index)
-                    && !title.is_empty()
-                {
-                    title.clone_into(&mut p.title);
-                }
-                refresh(&ui, &state.borrow());
-            }
-        }
-    });
-    ui.on_panel_cycle_topic({
-        let state = state.clone();
-        let weak = ui.as_weak();
-        move |page, index| {
-            if let Some(ui) = weak.upgrade() {
-                if let Some(p) = state.borrow_mut().panel_mut(page, index) {
-                    let next = Topic::ALL
-                        .iter()
-                        .position(|t| *t == p.topic)
-                        .map_or(0, |i| i + 1);
-                    p.topic = Topic::ALL[next % Topic::ALL.len()];
-                }
-                refresh(&ui, &state.borrow());
-            }
-        }
-    });
-    ui.on_add_source({
-        let state = state.clone();
-        let weak = ui.as_weak();
-        move |url| {
-            let Some(ui) = weak.upgrade() else { return };
-            let url = url.trim();
-            let mut st = state.borrow_mut();
-            let error = match source_name(url) {
-                Ok(_) if st.sources.iter().any(|s| s.url == url) => "Nguồn này đã có",
-                Ok(name) => {
-                    st.sources.push(SourceData {
-                        name: name.into(),
-                        url: url.into(),
-                    });
-                    ""
-                }
-                Err(e) => e,
-            };
-            ui.set_source_error(error.into());
-            drop(st);
-            refresh(&ui, &state.borrow());
-        }
-    });
-    ui.on_remove_source({
-        let state = state.clone();
-        let weak = ui.as_weak();
-        move |index| {
-            let Some(ui) = weak.upgrade() else { return };
-            if let Ok(i) = usize::try_from(index)
-                && i < state.borrow().sources.len()
-            {
-                state.borrow_mut().sources.remove(i);
-            }
-            refresh(&ui, &state.borrow());
-        }
-    });
+    ui.show()?;
+    place_when_ready(ui.as_weak(), saved_window, 0);
+    slint::run_event_loop()?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -349,26 +590,5 @@ mod tests {
         assert!(source_name("https://").is_err());
         assert!(source_name("https://localhost/x").is_err());
         assert!(source_name("javascript:alert(1)").is_err());
-    }
-
-    #[test]
-    fn sample_headlines_land_in_matching_panels() {
-        let pages = State::sample().page_data();
-        let titles = |p: usize| -> Vec<(String, usize)> {
-            use slint::Model;
-            pages[p]
-                .panels
-                .iter()
-                .map(|panel| (panel.topic.to_string(), panel.items.row_count()))
-                .collect()
-        };
-        let main = titles(0);
-        assert!(main.contains(&("Công nghệ".into(), 1)));
-        // Lãi suất, kinh tế số, giá vàng (theo đường dẫn /kinh-doanh/).
-        assert!(main.contains(&("Kinh tế".into(), 3)));
-        assert!(main.contains(&("Khác".into(), 1)));
-        let life = titles(1);
-        assert!(life.contains(&("Văn hoá".into(), 1)));
-        assert!(life.contains(&("Tự động hoá".into(), 1)));
     }
 }

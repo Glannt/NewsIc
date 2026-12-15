@@ -56,6 +56,29 @@ impl Topic {
         }
     }
 
+    /// Khoá ổn định để lưu vào CSDL (không đổi khi đổi tên hiển thị).
+    #[must_use]
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Technology => "technology",
+            Self::Automation => "automation",
+            Self::Economy => "economy",
+            Self::Politics => "politics",
+            Self::World => "world",
+            Self::Sports => "sports",
+            Self::Culture => "culture",
+            Self::Health => "health",
+            Self::Education => "education",
+            Self::Other => "other",
+        }
+    }
+
+    /// Ngược của [`Topic::key`]; khoá lạ thì `None`.
+    #[must_use]
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|t| t.key() == key)
+    }
+
     /// Đoạn đường dẫn / tên chuyên mục mà các báo hay dùng (không dấu, gạch nối).
     const fn slugs(self) -> &'static [&'static str] {
         match self {
@@ -296,6 +319,14 @@ mod tests {
             classify("Quốc hội thông qua luật mới", "", &[], ""),
             Topic::Politics
         );
+    }
+
+    #[test]
+    fn keys_round_trip() {
+        for t in Topic::ALL {
+            assert_eq!(Topic::from_key(t.key()), Some(t));
+        }
+        assert_eq!(Topic::from_key("nope"), None);
     }
 
     #[test]

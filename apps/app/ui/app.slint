@@ -2,7 +2,7 @@
 // nội dung tin ở giữa, "Đang phát" bên phải, thanh phát nhạc ở dưới.
 
 import { Theme, ThemeMode, SurfaceStyle } from "theme.slint";
-import { Article, Track, Icon, IconButton, Surface, NavItem, SectionLabel, Placeholder, ArticleCard, Waveform, Choice } from "components.slint";
+import { Article, Track, Icon, IconButton, Surface, NavItem, SectionLabel, Placeholder, ArticleCard, Waveform, Choice, NewsList, ComingSoon } from "components.slint";
 import { PanelData, PageData, CategoryView } from "board.slint";
 import { SourceData, SettingsView } from "settings.slint";
 
@@ -58,6 +58,8 @@ component Divider inherits Rectangle {
 
 export component MainWindow inherits Window {
     title: "Newsic";
+    // Tự vẽ thanh tiêu đề để nền phủ hết cửa sổ (kéo, phóng to, thu nhỏ, đóng ở thanh trên).
+    no-frame: true;
     preferred-width: 1280px;
     preferred-height: 760px;
     min-width: 1080px;
@@ -75,6 +77,14 @@ export component MainWindow inherits Window {
     in property <[SourceData]> sources;
     in property <string> source-error;
     in-out property <int> category-page: 0;
+    // Bài mới nhất cho trang "Tin mới".
+    in property <[Article]> recent;
+    // Lỗi lưu/đọc dữ liệu; hiện trên thanh trên.
+    in property <string> error-text;
+    // Dọn tin cũ (Cài đặt).
+    in-out property <int> retention-days: 30;
+    in-out property <int> cleanup-hours: 24;
+    in property <string> cleanup-status;
 
     in-out property <int> nav: 0;
     // Trang trước khi mở cài đặt (nav 9), để nút "Quay lại" trở về.
@@ -92,6 +102,24 @@ export component MainWindow inherits Window {
     callback panel-cycle-topic(int, int);
     callback add-source(string);
     callback remove-source(int);
+    callback appearance-changed();
+    callback set-retention(int);
+    callback set-cleanup-hours(int);
+    callback cleanup-now();
+    // Rust gọi khi luồng dọn xong (lỗi rỗng nếu thành công).
+    callback cleanup-finished(string);
+    callback start-drag();
+    callback start-resize(int /* 0..7: N, NE, E, SE, S, SW, W, NW */);
+    callback toggle-maximize();
+    callback minimize-window();
+    callback close-window();
+
+    function open-settings() {
+        if root.nav != 9 {
+            root.nav-before-settings = root.nav;
+        }
+        root.nav = 9;
+    }
 
     function clock(secs: int) -> string {
         let s = mod(secs, 60);
@@ -132,6 +160,15 @@ export component MainWindow inherits Window {
         Rectangle {
             height: 64px;
             background: Theme.panel;
+            // Kéo vùng trống để dời cửa sổ, nhấn đúp để phóng to.
+            TouchArea {
+                pointer-event(e) => {
+                    if e.kind == PointerEventKind.down && e.button == PointerEventButton.left {
+                        root.start-drag();
+                    }
+                }
+                double-clicked => { root.toggle-maximize(); }
+            }
             HorizontalLayout {
                 padding-left: 20px;
                 padding-right: 16px;
@@ -186,20 +223,55 @@ export component MainWindow inherits Window {
                         }
                     }
                 }
+                if root.error-text != "" : Text {
+                    text: root.error-text;
+                    color: #D64545;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    max-width: 320px;
+                }
                 Rectangle { horizontal-stretch: 1; }
                 IconButton {
                     y: (parent.height - self.height) / 2;
                     icon: Theme.dark ? @image-url("icons/sun.svg") : @image-url("icons/moon.svg");
-                    clicked => { Theme.mode = Theme.dark ? ThemeMode.light : ThemeMode.dark; }
+                    clicked => {
+                        Theme.mode = Theme.dark ? ThemeMode.light : ThemeMode.dark;
+                        root.appearance-changed();
+                    }
                 }
                 IconButton {
                     y: (parent.height - self.height) / 2;
                     icon: @image-url("icons/sliders.svg");
-                    clicked => {
-                        if root.nav != 9 {
-                            root.nav-before-settings = root.nav;
-                        }
-                        root.nav = 9;
+                    clicked => { root.open-settings(); }
+                }
+                Rectangle { width: 8px; }
+                IconButton {
+                    y: (parent.height - self.height) / 2;
+                    icon: @image-url("icons/win-min.svg");
+                    size: 34px;
+                    clicked => { root.minimize-window(); }
+                }
+                IconButton {
+                    y: (parent.height - self.height) / 2;
+                    icon: root.maximized ? @image-url("icons/win-restore.svg") : @image-url("icons/win-max.svg");
+                    size: 34px;
+                    clicked => { root.toggle-maximize(); }
+                }
+                Rectangle {
+                    y: (parent.height - self.height) / 2;
+                    width: 34px;
+                    height: 34px;
+                    border-radius: 17px;
+                    background: close-ta.has-hover ? #E5484D : transparent;
+                    Icon {
+                        source: @image-url("icons/close.svg");
+                        width: 18px;
+                        height: 18px;
+                        tint: close-ta.has-hover ? #FFFFFF : Theme.text;
+                    }
+                    close-ta := TouchArea {
+                        clicked => { root.close-window(); }
                     }
                 }
             }
@@ -278,6 +350,11 @@ export component MainWindow inherits Window {
                         }
                     }
                     Rectangle { vertical-stretch: 1; }
+                    NavItem {
+                        icon: @image-url("icons/sliders.svg");
+                        label: "Cài đặt";
+                        clicked => { root.open-settings(); }
+                    }
                 }
                 Rectangle {
                     x: parent.width - 1px;
@@ -287,7 +364,15 @@ export component MainWindow inherits Window {
             }
 
             // Nội dung tin
-            if root.nav != 2 : VerticalLayout {
+            if root.nav == 1 : NewsList {
+                horizontal-stretch: 1;
+                items: root.recent;
+            }
+            if root.nav >= 3 && root.nav <= 7 : ComingSoon {
+                horizontal-stretch: 1;
+                text: "Thư viện nhạc, bài đã thích, thống kê và playlist làm ở giai đoạn 4 (P4).";
+            }
+            if root.nav == 0 : VerticalLayout {
                 horizontal-stretch: 1;
                 padding: 24px;
                 spacing: 16px;
@@ -314,7 +399,7 @@ export component MainWindow inherits Window {
                                 wrap: word-wrap;
                             }
                             Text {
-                                text: "\{root.hero.minutes} phút đọc · \{root.hero.category}";
+                                text: root.hero.category + " · " + root.hero.meta;
                                 color: Theme.muted;
                             }
                             Rectangle { height: 8px; }
@@ -348,6 +433,9 @@ export component MainWindow inherits Window {
                     min-height: 200px;
                     spacing: 16px;
                     for a in root.articles : ArticleCard {
+                        // Cùng chiều rộng gốc để 3 thẻ rộng đều, không theo độ dài tiêu đề.
+                        preferred-width: 1px;
+                        horizontal-stretch: 1;
                         article: a;
                         open => { root.open-article(a); }
                     }
@@ -437,6 +525,13 @@ export component MainWindow inherits Window {
             drag(p, i, r, dx, dy) => { root.panel-drag(p, i, r, dx, dy); }
             rename(p, i, t) => { root.panel-rename(p, i, t); }
             cycle-topic(p, i) => { root.panel-cycle-topic(p, i); }
+            appearance-changed => { root.appearance-changed(); }
+            retention-days: root.retention-days;
+            cleanup-hours: root.cleanup-hours;
+            cleanup-status: root.cleanup-status;
+            set-retention(d) => { root.set-retention(d); }
+            set-cleanup-hours(h) => { root.set-cleanup-hours(h); }
+            cleanup-now => { root.cleanup-now(); }
         }
 
         // Thanh phát nhạc
@@ -570,6 +665,32 @@ export component MainWindow inherits Window {
                         icon: @image-url("icons/queue.svg");
                         tint: Theme.muted;
                     }
+                }
+            }
+        }
+    }
+
+    // Mép cửa sổ: kéo để đổi cỡ (không viền nên tự làm). Ẩn khi phóng to.
+    if !root.maximized : Rectangle {
+        property <length> e: 5px;
+        for d in [
+            { x: e, y: 0, w: root.width - 2 * e, h: e, dir: 0, cur: MouseCursor.ns-resize },
+            { x: root.width - e, y: 0, w: e, h: e, dir: 1, cur: MouseCursor.nesw-resize },
+            { x: root.width - e, y: e, w: e, h: root.height - 2 * e, dir: 2, cur: MouseCursor.ew-resize },
+            { x: root.width - e, y: root.height - e, w: e, h: e, dir: 3, cur: MouseCursor.nwse-resize },
+            { x: e, y: root.height - e, w: root.width - 2 * e, h: e, dir: 4, cur: MouseCursor.ns-resize },
+            { x: 0, y: root.height - e, w: e, h: e, dir: 5, cur: MouseCursor.nesw-resize },
+            { x: 0, y: e, w: e, h: root.height - 2 * e, dir: 6, cur: MouseCursor.ew-resize },
+            { x: 0, y: 0, w: e, h: e, dir: 7, cur: MouseCursor.nwse-resize },
+        ] : TouchArea {
+            x: d.x;
+            y: d.y;
+            width: d.w;
+            height: d.h;
+            mouse-cursor: d.cur;
+            pointer-event(ev) => {
+                if ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left {
+                    root.start-resize(d.dir);
                 }
             }
         }

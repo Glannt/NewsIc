@@ -3,7 +3,8 @@ import { Theme, SurfaceStyle } from "theme.slint";
 export struct Article {
     title: string,
     category: string,
-    minutes: int,
+    // Dòng phụ: thời gian, nguồn… (không bịa "phút đọc" khi chưa biết độ dài bài).
+    meta: string,
     // Màu nền ô ảnh giữ chỗ (0–3) cho tới khi có ảnh thật.
     tone: int,
 }
@@ -131,7 +132,7 @@ export component ArticleCard inherits Surface {
         }
         HorizontalLayout {
             Text {
-                text: "\{root.article.minutes} phút đọc";
+                text: root.article.meta;
                 color: Theme.muted;
                 font-size: 12px;
             }
@@ -192,5 +193,136 @@ export component Choice inherits Rectangle {
     }
     ta := TouchArea {
         clicked => { root.clicked(); }
+    }
+}
+
+// Trang "Tin mới": bài mới nhất, mỗi bài một hàng.
+export component NewsList inherits VerticalLayout {
+    in property <[Article]> items;
+    padding: 24px;
+    spacing: 14px;
+    Text {
+        text: "Tin mới";
+        color: Theme.text;
+        font-size: 20px;
+        font-weight: 700;
+    }
+    if root.items.length == 0 : Text {
+        text: "Chưa có bài nào. Thêm nguồn trong Cài đặt.";
+        color: Theme.muted;
+    }
+    Flickable {
+        vertical-stretch: 1;
+        content-height: list.preferred-height;
+        list := VerticalLayout {
+            width: parent.width;
+            spacing: 8px;
+            for a in root.items : Surface {
+                height: 56px;
+                radius: 10px;
+                HorizontalLayout {
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    spacing: 12px;
+                    Rectangle {
+                        y: (parent.height - self.height) / 2;
+                        width: 6px;
+                        height: 28px;
+                        border-radius: 3px;
+                        background: Theme.accent;
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 2px;
+                        Text {
+                            text: a.title;
+                            color: Theme.text;
+                            font-weight: 600;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: a.category + " · " + a.meta;
+                            color: Theme.muted;
+                            font-size: 12px;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Mục chưa làm: nói rõ khi nào có.
+export component ComingSoon inherits Rectangle {
+    in property <string> text;
+    // Biểu tượng nằm trong Rectangle không có chiều rộng cố định: phần tử rộng cố định trong layout
+    // sẽ thành chiều rộng tối đa của layout và kéo cả cửa sổ co lại.
+    VerticalLayout {
+        alignment: center;
+        spacing: 10px;
+        Rectangle {
+            height: 40px;
+            Icon {
+                source: @image-url("icons/inbox.svg");
+                width: 40px;
+                height: 40px;
+                tint: Theme.muted;
+            }
+        }
+        Text {
+            text: root.text;
+            color: Theme.muted;
+            horizontal-alignment: center;
+        }
+    }
+}
+
+export struct TabItem {
+    label: string,
+    icon: image,
+}
+
+// Nhóm tab liền khối (segmented): một ô được chọn.
+export component Tabs inherits Rectangle {
+    in property <[TabItem]> items;
+    in property <int> selected;
+    // Tab chỉ có biểu tượng thì vuông.
+    in property <length> tab-width: 96px;
+    callback changed(int);
+    height: 36px;
+    width: root.items.length * root.tab-width + 8px;
+    border-radius: 10px;
+    background: Theme.line;
+    HorizontalLayout {
+        padding: 4px;
+        for t[i] in root.items : Rectangle {
+            width: root.tab-width;
+            border-radius: 7px;
+            background: root.selected == i ? Theme.card : (ta.has-hover ? Theme.accent-soft : transparent);
+            drop-shadow-blur: root.selected == i ? 4px : 0;
+            drop-shadow-color: Theme.shadow;
+            HorizontalLayout {
+                alignment: center;
+                spacing: 6px;
+                if t.icon.width > 0 : Icon {
+                    y: (parent.height - self.height) / 2;
+                    source: t.icon;
+                    width: 16px;
+                    height: 16px;
+                    tint: root.selected == i ? Theme.accent : Theme.muted;
+                }
+                if t.label != "" : Text {
+                    text: t.label;
+                    color: root.selected == i ? Theme.accent : Theme.muted;
+                    font-size: 13px;
+                    font-weight: root.selected == i ? 600 : 400;
+                    vertical-alignment: center;
+                }
+            }
+            ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.changed(i); }
+            }
+        }
     }
 }

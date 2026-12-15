@@ -2,7 +2,7 @@
 // Thanh bên có 2 tab: "Cài đặt chung" và "Chỉnh màn hình" (sửa bố cục từng trang tin).
 
 import { Theme, ThemeMode, SurfaceStyle } from "theme.slint";
-import { Icon, IconButton, Surface, NavItem, SectionLabel, Choice } from "components.slint";
+import { Icon, IconButton, Surface, NavItem, SectionLabel, Choice, Tabs } from "components.slint";
 import { PageData, Board } from "board.slint";
 
 export struct SourceData {
@@ -45,10 +45,6 @@ component SettingRow inherits Surface {
             }
         }
     }
-}
-
-component ModeChoice inherits Choice {
-    width: 132px;
 }
 
 component Button inherits Rectangle {
@@ -100,6 +96,13 @@ export component SettingsView inherits HorizontalLayout {
     callback drag(int /* page */, int /* index */, bool, int, int);
     callback rename(int /* page */, int /* index */, string);
     callback cycle-topic(int /* page */, int /* index */);
+    callback appearance-changed();
+    in-out property <int> retention-days;
+    in-out property <int> cleanup-hours;
+    in property <string> cleanup-status;
+    callback set-retention(int);
+    callback set-cleanup-hours(int);
+    callback cleanup-now();
 
     // Thanh bên: quay lại + các tab.
     Rectangle {
@@ -253,48 +256,62 @@ export component SettingsView inherits HorizontalLayout {
             }
 
             SettingRow {
-                title: "Chủ đề giao diện";
-                note: "Theo hệ thống: đổi theo chế độ sáng/tối của Windows hoặc Linux.";
-                ModeChoice {
-                    label: "Sáng";
-                    icon: @image-url("icons/sun.svg");
-                    selected: Theme.mode == ThemeMode.light;
-                    clicked => { Theme.mode = ThemeMode.light; }
-                }
-                ModeChoice {
-                    label: "Tối";
-                    icon: @image-url("icons/moon.svg");
-                    selected: Theme.mode == ThemeMode.dark;
-                    clicked => { Theme.mode = ThemeMode.dark; }
-                }
-                ModeChoice {
-                    label: "Theo hệ thống";
-                    icon: @image-url("icons/monitor.svg");
-                    selected: Theme.mode == ThemeMode.system;
-                    clicked => { Theme.mode = ThemeMode.system; }
+                title: "Giao diện";
+                note: "Sáng, tối, hoặc theo hệ điều hành.";
+                Tabs {
+                    tab-width: 48px;
+                    items: [
+                        { icon: @image-url("icons/sun.svg") },
+                        { icon: @image-url("icons/moon.svg") },
+                        { icon: @image-url("icons/monitor.svg") },
+                    ];
+                    selected: Theme.mode == ThemeMode.light ? 0 : (Theme.mode == ThemeMode.dark ? 1 : 2);
+                    changed(i) => {
+                        Theme.mode = i == 0 ? ThemeMode.light : (i == 1 ? ThemeMode.dark : ThemeMode.system);
+                        root.appearance-changed();
+                    }
                 }
             }
 
             SettingRow {
-                title: "Phong cách nền";
-                note: "Phẳng nổi nhẹ, gradient lưới mềm, hoặc lớp kính mờ trong suốt.";
-                ModeChoice {
-                    label: "Phẳng";
-                    icon: @image-url("icons/layout.svg");
-                    selected: Theme.surface == SurfaceStyle.flat;
-                    clicked => { Theme.surface = SurfaceStyle.flat; }
+                title: "Nền";
+                note: "Nền phủ cả thanh trên, thanh bên và thanh nhạc.";
+                Tabs {
+                    tab-width: 104px;
+                    items: [{ label: "Trơn" }, { label: "Chuyển màu" }, { label: "Kính mờ" }];
+                    selected: Theme.surface == SurfaceStyle.flat ? 0 : (Theme.surface == SurfaceStyle.mesh ? 1 : 2);
+                    changed(i) => {
+                        Theme.surface = i == 0 ? SurfaceStyle.flat : (i == 1 ? SurfaceStyle.mesh : SurfaceStyle.frosted);
+                        root.appearance-changed();
+                    }
                 }
-                ModeChoice {
-                    label: "Gradient mềm";
-                    icon: @image-url("icons/grid.svg");
-                    selected: Theme.surface == SurfaceStyle.mesh;
-                    clicked => { Theme.surface = SurfaceStyle.mesh; }
+            }
+
+            SettingRow {
+                title: "Giữ tin trong";
+                note: "Bài cũ hơn sẽ bị xoá khỏi máy (bài đã lưu thì giữ).";
+                Tabs {
+                    tab-width: 80px;
+                    items: [{ label: "7 ngày" }, { label: "30 ngày" }, { label: "90 ngày" }];
+                    selected: root.retention-days == 7 ? 0 : (root.retention-days == 30 ? 1 : 2);
+                    changed(i) => { root.set-retention(i == 0 ? 7 : (i == 1 ? 30 : 90)); }
                 }
-                ModeChoice {
-                    label: "Kính mờ";
-                    icon: @image-url("icons/monitor.svg");
-                    selected: Theme.surface == SurfaceStyle.frosted;
-                    clicked => { Theme.surface = SurfaceStyle.frosted; }
+            }
+
+            SettingRow {
+                title: "Lịch dọn tin cũ";
+                note: root.cleanup-status;
+                controls-width: 480px;
+                Tabs {
+                    tab-width: 88px;
+                    items: [{ label: "6 giờ" }, { label: "12 giờ" }, { label: "Mỗi ngày" }];
+                    selected: root.cleanup-hours == 6 ? 0 : (root.cleanup-hours == 12 ? 1 : 2);
+                    changed(i) => { root.set-cleanup-hours(i == 0 ? 6 : (i == 1 ? 12 : 24)); }
+                }
+                Button {
+                    label: "Dọn ngay";
+                    icon: @image-url("icons/broom.svg");
+                    clicked => { root.cleanup-now(); }
                 }
             }
         }
