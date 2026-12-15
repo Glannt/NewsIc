@@ -11,3 +11,10 @@ slint.workspace = true
 
 [lints]
 workspace = true
+
+# fontique 0.6 (Blitz, trong `app`) luôn bật `yeslogic-fontconfig-sys/dlopen` trên Linux.
+# Build cả workspace thì tính năng này hợp nhất sang fontique 0.11 của Slint, khiến nó không biên dịch.
+# Bật `fontconfig-dlopen` để fontique 0.11 dùng cùng API dlopen.
+# shortcut: bỏ khi Blitz và Slint dùng chung một bản fontique.
+[target.'cfg(target_os = "linux")'.dependencies]
+fontique = { version = "0.11", default-features = false, features = ["fontconfig-dlopen"] }
