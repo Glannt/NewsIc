@@ -1,4 +1,4 @@
-import { Theme, SurfaceStyle } from "theme.slint";
+import { Theme, Metrics, SurfaceStyle } from "theme.slint";
 
 export struct Article {
     title: string,
@@ -23,14 +23,14 @@ export struct Track {
 
 export component Icon inherits Image {
     in property <brush> tint: Theme.text;
-    width: 20px;
-    height: 20px;
+    width: Metrics.icon-xl;
+    height: Metrics.icon-xl;
     colorize: tint;
 }
 
 export component IconButton inherits Rectangle {
     in property <image> icon;
-    in property <length> size: 36px;
+    in property <length> size: Metrics.control-lg;
     in property <brush> tint: Theme.text;
     callback clicked();
     width: size;
@@ -50,13 +50,13 @@ export component IconButton inherits Rectangle {
 
 // Lớp bề mặt dùng chung: thẻ, ô tìm kiếm, hộp cài đặt.
 export component Surface inherits Rectangle {
-    in property <length> radius: 14px;
+    in property <length> radius: Metrics.radius-lg;
     background: Theme.card;
     border-radius: radius;
     border-width: 1px;
     border-color: Theme.card-border;
     drop-shadow-blur: Theme.shadow-blur;
-    drop-shadow-offset-y: 2px;
+    drop-shadow-offset-y: Metrics.shadow-offset;
     drop-shadow-color: Theme.shadow;
 }
 
@@ -64,24 +64,26 @@ export component NavItem inherits Rectangle {
     in property <image> icon;
     in property <string> label;
     in property <bool> active;
+    // Thanh bên thu gọn: chỉ còn biểu tượng, nằm giữa.
+    in property <bool> compact;
     callback clicked();
-    height: 38px;
-    border-radius: 9px;
+    height: Metrics.nav-item;
+    border-radius: Metrics.radius-sm;
     background: active ? Theme.accent-soft : (ta.has-hover ? Theme.line : transparent);
     HorizontalLayout {
-        padding-left: 10px;
-        spacing: 12px;
-        alignment: start;
+        padding-left: root.compact ? 0 : Metrics.space-sm;
+        spacing: Metrics.space-md;
+        alignment: root.compact ? center : start;
         Icon {
             y: (parent.height - self.height) / 2;
             source: root.icon;
             tint: root.active ? Theme.accent : Theme.text;
         }
-        Text {
+        if !root.compact : Text {
             text: root.label;
             vertical-alignment: center;
             color: root.active ? Theme.accent : Theme.text;
-            font-size: 14px;
+            font-size: Metrics.font-body;
         }
     }
     ta := TouchArea {
@@ -91,19 +93,19 @@ export component NavItem inherits Rectangle {
 
 export component SectionLabel inherits Text {
     color: Theme.muted;
-    font-size: 12px;
+    font-size: Metrics.font-sm;
     font-weight: 600;
-    letter-spacing: 0.6px;
+    letter-spacing: Metrics.label-tracking;
 }
 
 // Ô giữ chỗ cho ảnh bìa / ảnh bài.
 export component Placeholder inherits Rectangle {
     in property <int> tone;
     in property <image> icon: @image-url("icons/news.svg");
-    in property <length> icon-size: 32px;
+    in property <length> icon-size: Metrics.icon-3xl;
     // Ảnh thật (nếu có) phủ lên ô giữ chỗ.
     in property <image> photo;
-    border-radius: 10px;
+    border-radius: Metrics.radius-md;
     clip: true;
     background: tone == 1
         ? @linear-gradient(135deg, #F2B880 0%, #E07A5F 100%)
@@ -130,33 +132,33 @@ export component ArticleCard inherits Surface {
     in property <Article> article;
     callback open();
     VerticalLayout {
-        padding: 14px;
-        spacing: 10px;
+        padding: Metrics.space-md;
+        spacing: Metrics.space-sm;
         Placeholder {
             tone: root.article.tone;
             photo: root.article.thumb;
-            min-height: 80px;
+            min-height: Metrics.card-image-min-height;
             vertical-stretch: 1;
         }
         Text {
             text: root.article.title;
             color: Theme.text;
-            font-size: 14px;
+            font-size: Metrics.font-body;
             font-weight: 600;
             wrap: word-wrap;
             overflow: elide;
-            max-height: 58px;
+            max-height: Metrics.card-title-max-height;
         }
         HorizontalLayout {
             Text {
                 text: root.article.meta;
                 color: Theme.muted;
-                font-size: 12px;
+                font-size: Metrics.font-sm;
             }
             Text {
                 text: root.article.category;
                 color: Theme.muted;
-                font-size: 12px;
+                font-size: Metrics.font-sm;
                 horizontal-alignment: right;
             }
         }
@@ -173,25 +175,25 @@ export component Choice inherits Rectangle {
     // Biểu tượng tuỳ chọn bên trái chữ.
     in property <image> icon;
     callback clicked();
-    height: 32px;
-    border-radius: 8px;
+    height: Metrics.control-md;
+    border-radius: Metrics.radius-sm;
     border-width: 1px;
     border-color: selected ? Theme.accent : Theme.line;
     background: selected ? Theme.accent-soft : (ta.has-hover ? Theme.line : transparent);
     HorizontalLayout {
         alignment: center;
-        spacing: 6px;
+        spacing: Metrics.space-sm;
         if root.icon.width > 0 : Icon {
             y: (parent.height - self.height) / 2;
             source: root.icon;
-            width: 16px;
-            height: 16px;
+            width: Metrics.icon-md;
+            height: Metrics.icon-md;
             tint: root.selected ? Theme.accent : Theme.text;
         }
         Text {
             text: root.label;
             color: root.selected ? Theme.accent : Theme.text;
-            font-size: 13px;
+            font-size: Metrics.font-md;
             vertical-alignment: center;
         }
     }
@@ -206,26 +208,26 @@ export component NewsList inherits VerticalLayout {
     // Trạng thái lần tải gần nhất ("Đang tải…", "Đã tải N bài mới").
     in property <string> status;
     callback refresh();
-    padding: 24px;
-    spacing: 14px;
+    padding: Metrics.space-2xl;
+    spacing: Metrics.space-md;
     HorizontalLayout {
-        spacing: 12px;
+        spacing: Metrics.space-md;
         Text {
             text: "Tin mới";
             color: Theme.text;
-            font-size: 20px;
+            font-size: Metrics.font-2xl;
             font-weight: 700;
         }
         Text {
             text: root.status;
             color: Theme.muted;
-            font-size: 13px;
+            font-size: Metrics.font-md;
             vertical-alignment: center;
             horizontal-stretch: 1;
         }
         IconButton {
             icon: @image-url("icons/refresh.svg");
-            size: 32px;
+            size: Metrics.control-md;
             tint: Theme.muted;
             clicked => { root.refresh(); }
         }
@@ -239,25 +241,25 @@ export component NewsList inherits VerticalLayout {
         content-height: list.preferred-height;
         list := VerticalLayout {
             width: parent.width;
-            spacing: 8px;
+            spacing: Metrics.space-sm;
             for a in root.items : Surface {
-                height: 72px;
-                radius: 10px;
+                height: Metrics.row-xl;
+                radius: Metrics.radius-md;
                 HorizontalLayout {
-                    padding: 8px;
-                    padding-right: 16px;
-                    spacing: 14px;
+                    padding: Metrics.space-sm;
+                    padding-right: Metrics.space-lg;
+                    spacing: Metrics.space-md;
                     // Ảnh thu nhỏ khung 16:10, không có ảnh thì ô màu giữ chỗ.
                     Placeholder {
-                        width: 90px;
-                        border-radius: 7px;
+                        width: Metrics.article-thumb-width;
+                        border-radius: Metrics.radius-sm;
                         tone: a.tone;
                         photo: a.thumb;
-                        icon-size: 20px;
+                        icon-size: Metrics.icon-xl;
                     }
                     VerticalLayout {
                         alignment: center;
-                        spacing: 2px;
+                        spacing: Metrics.space-2xs;
                         Text {
                             text: a.title;
                             color: Theme.text;
@@ -267,7 +269,7 @@ export component NewsList inherits VerticalLayout {
                         Text {
                             text: a.category + " · " + a.meta;
                             color: Theme.muted;
-                            font-size: 12px;
+                            font-size: Metrics.font-sm;
                         }
                     }
                 }
@@ -283,13 +285,13 @@ export component ComingSoon inherits Rectangle {
     // sẽ thành chiều rộng tối đa của layout và kéo cả cửa sổ co lại.
     VerticalLayout {
         alignment: center;
-        spacing: 10px;
+        spacing: Metrics.space-sm;
         Rectangle {
-            height: 40px;
+            height: Metrics.icon-4xl;
             Icon {
                 source: @image-url("icons/inbox.svg");
-                width: 40px;
-                height: 40px;
+                width: Metrics.icon-4xl;
+                height: Metrics.icon-4xl;
                 tint: Theme.muted;
             }
         }
@@ -310,35 +312,33 @@ export struct TabItem {
 export component Tabs inherits Rectangle {
     in property <[TabItem]> items;
     in property <int> selected;
-    // Tab chỉ có biểu tượng thì vuông.
-    in property <length> tab-width: 96px;
     callback changed(int);
-    height: 36px;
-    width: root.items.length * root.tab-width + 8px;
-    border-radius: 10px;
+    height: Metrics.control-lg;
+    border-radius: Metrics.radius-md;
     background: Theme.line;
     HorizontalLayout {
-        padding: 4px;
+        padding: Metrics.space-xs;
         for t[i] in root.items : Rectangle {
-            width: root.tab-width;
-            border-radius: 7px;
+            // Tab chỉ có biểu tượng thì vuông; tab có chữ rộng theo chữ (không nhỏ hơn `tab-min-width`).
+            width: t.label == "" ? Metrics.tab-icon-width : max(Metrics.tab-min-width, row.preferred-width + 2 * Metrics.space-lg);
+            border-radius: Metrics.radius-sm;
             background: root.selected == i ? Theme.card : (ta.has-hover ? Theme.accent-soft : transparent);
-            drop-shadow-blur: root.selected == i ? 4px : 0;
+            drop-shadow-blur: root.selected == i ? Metrics.shadow-sm : 0;
             drop-shadow-color: Theme.shadow;
-            HorizontalLayout {
+            row := HorizontalLayout {
                 alignment: center;
-                spacing: 6px;
+                spacing: Metrics.space-sm;
                 if t.icon.width > 0 : Icon {
                     y: (parent.height - self.height) / 2;
                     source: t.icon;
-                    width: 16px;
-                    height: 16px;
+                    width: Metrics.icon-md;
+                    height: Metrics.icon-md;
                     tint: root.selected == i ? Theme.accent : Theme.muted;
                 }
                 if t.label != "" : Text {
                     text: t.label;
                     color: root.selected == i ? Theme.accent : Theme.muted;
-                    font-size: 13px;
+                    font-size: Metrics.font-md;
                     font-weight: root.selected == i ? 600 : 400;
                     vertical-alignment: center;
                 }

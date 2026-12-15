@@ -1,6 +1,9 @@
 // Giao diện sáng/tối và 3 kiểu bề mặt (spec.md mục "Giao diện").
 
 import { Palette } from "std-widgets.slint";
+import { Metrics } from "metrics.slint";
+
+export { Metrics }
 
 export enum SurfaceStyle {
     // Nền phẳng, thẻ nổi nhẹ bằng bóng đổ.
@@ -47,7 +50,7 @@ export global Theme {
         ? (dark ? #FFFFFF1F : #FFFFFFCC)
         : line;
     out property <color> shadow: surface == SurfaceStyle.frosted ? transparent : (dark ? #00000073 : #1D22301A);
-    out property <length> shadow-blur: surface == SurfaceStyle.flat ? 12px : 18px;
+    out property <length> shadow-blur: surface == SurfaceStyle.flat ? Metrics.shadow-flat : Metrics.shadow-soft;
 
     // Nền cửa sổ: phẳng, hoặc gradient ambient phía sau các lớp.
     out property <brush> backdrop: surface == SurfaceStyle.flat

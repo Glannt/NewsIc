@@ -1,7 +1,7 @@
 // Trang cài đặt. Mỗi mục một hàng: tiêu đề + mô tả bên trái, điều khiển bên phải.
 // Thanh bên có 2 tab: "Cài đặt chung" và "Chỉnh màn hình" (sửa bố cục từng trang tin).
 
-import { Theme, ThemeMode, SurfaceStyle } from "theme.slint";
+import { Theme, Metrics, ThemeMode, SurfaceStyle } from "theme.slint";
 import { Icon, IconButton, Surface, NavItem, SectionLabel, Choice, Tabs } from "components.slint";
 import { PageData, Board } from "board.slint";
 
@@ -12,37 +12,35 @@ export struct SourceData {
     error: string,
 }
 
-// Một mục cài đặt: tiêu đề trái, nội dung `@children` phải; `wide` cho điều khiển dài.
+// Một mục cài đặt: tiêu đề trái (giãn), nội dung `@children` phải (rộng theo nội dung).
 component SettingRow inherits Surface {
     in property <string> title;
     in property <string> note;
-    in property <length> controls-width: 420px;
     HorizontalLayout {
-        padding: 18px;
-        spacing: 24px;
+        padding: Metrics.space-lg;
+        spacing: Metrics.space-2xl;
         VerticalLayout {
             alignment: center;
-            spacing: 4px;
+            spacing: Metrics.space-xs;
             horizontal-stretch: 1;
             Text {
                 text: root.title;
                 color: Theme.text;
-                font-size: 14px;
+                font-size: Metrics.font-body;
                 font-weight: 700;
             }
             Text {
                 text: root.note;
                 color: Theme.muted;
-                font-size: 12px;
+                font-size: Metrics.font-sm;
                 wrap: word-wrap;
             }
         }
         VerticalLayout {
-            width: root.controls-width;
             alignment: center;
             HorizontalLayout {
                 alignment: end;
-                spacing: 8px;
+                spacing: Metrics.space-sm;
                 @children
             }
         }
@@ -54,9 +52,9 @@ component Button inherits Rectangle {
     in property <image> icon;
     in property <bool> primary;
     callback clicked();
-    height: 36px;
-    width: content.preferred-width + 28px;
-    border-radius: 9px;
+    height: Metrics.control-lg;
+    width: content.preferred-width + 2 * Metrics.space-lg;
+    border-radius: Metrics.radius-sm;
     border-width: root.primary ? 0 : 1px;
     border-color: Theme.line;
     background: root.primary
@@ -64,12 +62,12 @@ component Button inherits Rectangle {
         : (ta.has-hover ? Theme.line : Theme.card);
     content := HorizontalLayout {
         alignment: center;
-        spacing: 6px;
+        spacing: Metrics.space-sm;
         Icon {
             y: (parent.height - self.height) / 2;
             source: root.icon;
-            width: 16px;
-            height: 16px;
+            width: Metrics.icon-md;
+            height: Metrics.icon-md;
             tint: root.primary ? Theme.on-accent : Theme.text;
         }
         Text {
@@ -109,29 +107,34 @@ export component SettingsView inherits HorizontalLayout {
     callback set-cleanup-hours(int);
     callback cleanup-now();
     callback set-fetch-minutes(int);
+    // Cửa sổ hẹp: thanh bên chỉ còn biểu tượng.
+    in property <bool> compact;
     callback refresh-feeds();
 
     // Thanh bên: quay lại + các tab.
     Rectangle {
-        width: 248px;
+        width: root.compact ? Metrics.sidebar-collapsed-width : Metrics.sidebar-width;
         background: Theme.panel;
         VerticalLayout {
-            padding: 16px;
-            spacing: 4px;
+            padding: root.compact ? Metrics.space-sm : Metrics.space-lg;
+            spacing: Metrics.space-xs;
             NavItem {
+                compact: root.compact;
                 icon: @image-url("icons/arrow-left.svg");
                 label: "Quay lại";
                 clicked => { root.back(); }
             }
-            Rectangle { height: 10px; }
-            SectionLabel { text: "CÀI ĐẶT"; }
+            Rectangle { height: Metrics.space-sm; }
+            if !root.compact : SectionLabel { text: "CÀI ĐẶT"; }
             NavItem {
+                compact: root.compact;
                 icon: @image-url("icons/gear.svg");
                 label: "Cài đặt chung";
                 active: root.tab == 0;
                 clicked => { root.tab = 0; }
             }
             NavItem {
+                compact: root.compact;
                 icon: @image-url("icons/layout.svg");
                 label: "Chỉnh màn hình";
                 active: root.tab == 1;
@@ -152,40 +155,40 @@ export component SettingsView inherits HorizontalLayout {
         content-height: general.preferred-height;
         general := VerticalLayout {
             width: parent.width;
-            padding: 28px;
-            spacing: 14px;
+            padding: Metrics.space-3xl;
+            spacing: Metrics.space-md;
             Text {
                 text: "Cài đặt chung";
                 color: Theme.text;
-                font-size: 22px;
+                font-size: Metrics.font-3xl;
                 font-weight: 700;
             }
             Text {
                 text: "Nguồn tin, chủ đề giao diện và phong cách nền. Thay đổi áp dụng ngay.";
                 color: Theme.muted;
             }
-            Rectangle { height: 6px; }
+            Rectangle { height: Metrics.space-sm; }
 
             SettingRow {
                 title: "Nguồn tin RSS & liên kết";
                 note: "Dán link trang báo hoặc feed RSS; app tự tìm feed (T1, T2).";
-                controls-width: 520px;
                 Rectangle {
-                    width: 360px;
-                    height: 36px;
-                    border-radius: 9px;
+                    min-width: Metrics.input-width / 2;
+                    preferred-width: Metrics.input-width;
+                    height: Metrics.control-lg;
+                    border-radius: Metrics.radius-sm;
                     border-width: 1px;
                     border-color: url-input.has-focus ? Theme.accent : Theme.line;
                     background: Theme.bg-alt;
                     HorizontalLayout {
-                        padding-left: 10px;
-                        padding-right: 10px;
-                        spacing: 8px;
+                        padding-left: Metrics.space-sm;
+                        padding-right: Metrics.space-sm;
+                        spacing: Metrics.space-sm;
                         Icon {
                             y: (parent.height - self.height) / 2;
                             source: @image-url("icons/link.svg");
-                            width: 16px;
-                            height: 16px;
+                            width: Metrics.icon-md;
+                            height: Metrics.icon-md;
                             tint: Theme.muted;
                         }
                         Rectangle {
@@ -225,46 +228,46 @@ export component SettingsView inherits HorizontalLayout {
             if root.source-error != "" : Text {
                 text: root.source-error;
                 color: Theme.danger;
-                font-size: 12px;
+                font-size: Metrics.font-sm;
                 horizontal-alignment: right;
             }
             // Danh sách nguồn: mỗi nguồn một hàng, tên trái, nút xoá phải.
             for s[i] in root.sources : Surface {
-                height: s.error == "" ? 48px : 60px;
-                radius: 10px;
+                height: s.error == "" ? Metrics.row-md : Metrics.row-md + Metrics.space-md;
+                radius: Metrics.radius-md;
                 HorizontalLayout {
-                    padding-left: 18px;
-                    padding-right: 10px;
-                    spacing: 12px;
+                    padding-left: Metrics.space-lg;
+                    padding-right: Metrics.space-sm;
+                    spacing: Metrics.space-md;
                     Text {
                         text: s.name;
                         color: Theme.text;
                         font-weight: 600;
                         vertical-alignment: center;
-                        width: 160px;
+                        width: Metrics.source-name-width;
                         overflow: elide;
                     }
                     VerticalLayout {
                         alignment: center;
-                        spacing: 2px;
+                        spacing: Metrics.space-2xs;
                         horizontal-stretch: 1;
                         Text {
                             text: s.url;
                             color: Theme.muted;
-                            font-size: 12px;
+                            font-size: Metrics.font-sm;
                             overflow: elide;
                         }
                         if s.error != "" : Text {
                             text: s.error;
                             color: Theme.danger;
-                            font-size: 12px;
+                            font-size: Metrics.font-sm;
                             overflow: elide;
                         }
                     }
                     IconButton {
                         y: (parent.height - self.height) / 2;
                         icon: @image-url("icons/close.svg");
-                        size: 30px;
+                        size: Metrics.control-md;
                         tint: Theme.muted;
                         clicked => { root.remove-source(i); }
                     }
@@ -275,7 +278,6 @@ export component SettingsView inherits HorizontalLayout {
                 title: "Giao diện";
                 note: "Sáng, tối, hoặc theo hệ điều hành.";
                 Tabs {
-                    tab-width: 48px;
                     items: [
                         { icon: @image-url("icons/sun.svg") },
                         { icon: @image-url("icons/moon.svg") },
@@ -293,7 +295,6 @@ export component SettingsView inherits HorizontalLayout {
                 title: "Nền";
                 note: "Nền phủ cả thanh trên, thanh bên và thanh nhạc.";
                 Tabs {
-                    tab-width: 104px;
                     items: [{ label: "Trơn" }, { label: "Chuyển màu" }, { label: "Kính mờ" }];
                     selected: Theme.surface == SurfaceStyle.flat ? 0 : (Theme.surface == SurfaceStyle.mesh ? 1 : 2);
                     changed(i) => {
@@ -306,9 +307,7 @@ export component SettingsView inherits HorizontalLayout {
             SettingRow {
                 title: "Làm mới tin";
                 note: root.fetch-status != "" ? root.fetch-status : "Tự tải tin mới theo chu kỳ; feed chưa đổi thì máy chủ không gửi lại.";
-                controls-width: 480px;
                 Tabs {
-                    tab-width: 88px;
                     items: [{ label: "15 phút" }, { label: "30 phút" }, { label: "1 giờ" }];
                     selected: root.fetch-minutes == 15 ? 0 : (root.fetch-minutes == 30 ? 1 : 2);
                     changed(i) => { root.set-fetch-minutes(i == 0 ? 15 : (i == 1 ? 30 : 60)); }
@@ -324,7 +323,6 @@ export component SettingsView inherits HorizontalLayout {
                 title: "Giữ tin trong";
                 note: "Bài cũ hơn sẽ bị xoá khỏi máy (bài đã lưu thì giữ).";
                 Tabs {
-                    tab-width: 80px;
                     items: [{ label: "7 ngày" }, { label: "30 ngày" }, { label: "90 ngày" }];
                     selected: root.retention-days == 7 ? 0 : (root.retention-days == 30 ? 1 : 2);
                     changed(i) => { root.set-retention(i == 0 ? 7 : (i == 1 ? 30 : 90)); }
@@ -334,9 +332,7 @@ export component SettingsView inherits HorizontalLayout {
             SettingRow {
                 title: "Lịch dọn tin cũ";
                 note: root.cleanup-status;
-                controls-width: 480px;
                 Tabs {
-                    tab-width: 88px;
                     items: [{ label: "6 giờ" }, { label: "12 giờ" }, { label: "Mỗi ngày" }];
                     selected: root.cleanup-hours == 6 ? 0 : (root.cleanup-hours == 12 ? 1 : 2);
                     changed(i) => { root.set-cleanup-hours(i == 0 ? 6 : (i == 1 ? 12 : 24)); }
@@ -353,20 +349,19 @@ export component SettingsView inherits HorizontalLayout {
     // Tab "Chỉnh màn hình": chọn trang, kéo/đổi cỡ khu, sửa tiêu đề, đổi chủ đề.
     if root.tab == 1 : VerticalLayout {
         horizontal-stretch: 1;
-        padding: 28px;
-        spacing: 14px;
+        padding: Metrics.space-3xl;
+        spacing: Metrics.space-md;
         Text {
             text: "Chỉnh màn hình";
             color: Theme.text;
-            font-size: 22px;
+            font-size: Metrics.font-3xl;
             font-weight: 700;
         }
         SettingRow {
             title: "Trang cần chỉnh";
             note: "Kéo đầu khu để dời, kéo góc để đổi cỡ. Sửa tiêu đề rồi nhấn Enter. Bấm nhãn chủ đề để đổi: bài mới sẽ tự xếp vào khu có chủ đề trùng.";
-            controls-width: 460px;
             for p[i] in root.pages : Choice {
-                width: 140px;
+                width: Metrics.choice-width;
                 label: p.title;
                 selected: root.edit-page == i;
                 clicked => { root.edit-page = i; }

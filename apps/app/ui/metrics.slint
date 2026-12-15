@@ -1,0 +1,118 @@
+// Token kích thước dùng chung (spec.md mục "Giao diện co giãn").
+// Component không ghi số `px`; lấy từ đây. Đổi một token là đổi cả app.
+// `px` trong Slint là px logic, đã nhân tỉ lệ hiển thị (DPI).
+
+export global Metrics {
+    // ---- khoảng cách ----
+    out property <length> space-2xs: 2px;
+    out property <length> space-xs: 4px;
+    out property <length> space-sm: 8px;
+    out property <length> space-md: 12px;
+    out property <length> space-lg: 16px;
+    out property <length> space-xl: 20px;
+    out property <length> space-2xl: 24px;
+    out property <length> space-3xl: 28px;
+
+    // ---- bo góc ----
+    out property <length> radius-2xs: 2px;
+    out property <length> radius-xs: 4px;
+    out property <length> radius-sm: 8px;
+    out property <length> radius-md: 10px;
+    out property <length> radius-lg: 14px;
+
+    // ---- cỡ chữ ----
+    out property <length> font-2xs: 9px;
+    out property <length> font-xs: 11px;
+    out property <length> font-sm: 12px;
+    out property <length> font-md: 13px;
+    out property <length> font-body: 14px;
+    out property <length> font-lg: 15px;
+    out property <length> font-xl: 18px;
+    out property <length> font-2xl: 20px;
+    out property <length> font-3xl: 22px;
+    out property <length> label-tracking: 0.6px;
+
+    // ---- biểu tượng ----
+    out property <length> icon-xs: 12px;
+    out property <length> icon-sm: 14px;
+    out property <length> icon-md: 16px;
+    out property <length> icon-lg: 18px;
+    out property <length> icon-xl: 20px;
+    out property <length> icon-2xl: 24px;
+    out property <length> icon-3xl: 32px;
+    out property <length> icon-4xl: 40px;
+
+    // ---- chiều cao điều khiển (nút, ô nhập, hàng) ----
+    out property <length> control-xs: 22px;
+    out property <length> control-sm: 28px;
+    out property <length> control-md: 32px;
+    out property <length> control-lg: 36px;
+    out property <length> control-xl: 40px;
+    out property <length> control-2xl: 44px;
+    out property <length> play-button: 42px;
+    out property <length> nav-item: 38px;
+    out property <length> row-md: 48px;
+    out property <length> row-lg: 56px;
+    out property <length> row-xl: 72px;
+
+    // ---- bóng đổ ----
+    out property <length> shadow-offset: 2px;
+    out property <length> shadow-sm: 4px;
+    out property <length> shadow-flat: 12px;
+    out property <length> shadow-soft: 18px;
+    out property <length> popover-shadow: 24px;
+    out property <length> popover-shadow-offset: 6px;
+
+    // ---- khung cửa sổ ----
+    out property <length> titlebar-height: 64px;
+    out property <length> brand-width: 220px;
+    out property <length> search-max-width: 440px;
+    out property <length> status-max-width: 320px;
+    out property <length> resize-edge: 5px;
+    out property <length> sidebar-width: 248px;
+    // Thanh bên chỉ còn biểu tượng khi cửa sổ hẹp hơn mức này (PENDING_CONFIRMATION, spec "Các điểm cần bạn chốt").
+    out property <length> sidebar-collapse-below: 1200px;
+    out property <length> sidebar-collapsed-width: 64px;
+    out property <length> nav-indent: 44px;
+    out property <length> playerbar-height: 84px;
+    out property <length> player-side-width: 240px;
+    out property <length> volume-width: 110px;
+
+    // ---- thanh tua ----
+    out property <length> seek-height: 16px;
+    out property <length> seek-track: 4px;
+    out property <length> seek-knob: 14px;
+    out property <length> badge: 13px;
+
+    // ---- nội dung ----
+    out property <length> hero-min-height: 200px;
+    out property <length> card-min-height: 200px;
+    out property <length> card-min-width: 200px;
+    out property <length> card-image-min-height: 80px;
+    out property <length> card-title-max-height: 58px;
+    out property <length> article-thumb-width: 90px;
+    out property <length> cover-sm: 40px;
+    out property <length> cover-md: 52px;
+    out property <length> cover-lg: 136px;
+    out property <length> wave-height: 44px;
+    out property <length> wave-bar: 2px;
+    out property <length> popover-width: 380px;
+    out property <length> popover-max-height: 520px;
+    out property <length> popover-list-max-height: 300px;
+    out property <length> popover-slide: 48px;
+    out property <length> hero-button-width: 112px;
+
+    // ---- bảng chuyên mục ----
+    out property <length> board-gap: 14px;
+    out property <length> board-row-height: 112px;
+
+    // ---- cài đặt ----
+    out property <length> settings-controls: 420px;
+    out property <length> settings-controls-wide: 520px;
+    out property <length> input-width: 360px;
+    out property <length> source-name-width: 160px;
+    out property <length> choice-width: 140px;
+    // Tab chỉ có biểu tượng thì vuông; tab có chữ tự rộng theo chữ, không nhỏ hơn mức này.
+    out property <length> tab-icon-width: 48px;
+    out property <length> tab-min-width: 72px;
+}
