@@ -120,3 +120,13 @@ export global Metrics {
     out property <length> tab-icon-width: 48px;
     out property <length> tab-min-width: 72px;
 }
+
+// Thời lượng chuyển cảnh của cửa sổ (phóng to, thu nhỏ, đóng, mở app).
+export global Motion {
+    // Lớp phủ hiện kín.
+    out property <duration> veil-in: 120ms;
+    // Chờ cửa sổ đổi cỡ và bố cục tính xong.
+    out property <duration> veil-settle: 90ms;
+    // Lớp phủ tan dần.
+    out property <duration> veil-out: 220ms;
+}
