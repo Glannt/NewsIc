@@ -1,6 +1,8 @@
-# Spec và kế hoạch: App desktop tin tức và nhạc (bản 3)
+# Spec và kế hoạch: App desktop tin tức và nhạc (bản 4)
 
-Dec 15, 2026 · @glannt · cập nhật từ bản Dec 9
+Dec 15, 2026 · @glannt · cập nhật từ bản 3 cùng ngày
+
+**Thay đổi so với bản 3:** cửa sổ chính chuyển từ Dioxus native (Blitz) sang Slint vì Blitz tốn bộ nhớ gấp 2–4 lần (đo ở `docs/adr/ADR-003-slint-main-window.md`). Giao diện có 2 chế độ màu và 3 kiểu bề mặt (mục "Giao diện"). Linker dùng `rust-lld`.
 
 **Thay đổi so với bản 2:** bỏ Tauri + React và WebView. Cửa sổ chính dùng Dioxus native (bộ vẽ Blitz); trình phát, đảo nhạc và khay dùng Slint; giải mã nhạc bằng Symphonia. App chạy thành 2 tiến trình nói chuyện qua IPC. Vì không còn WebView: N6 SoundCloud và T10 chuyển sang mở bằng trình duyệt ngoài. Quyết định ghi ở `docs/adr/ADR-001-ui-stack.md`.
 
@@ -97,7 +99,7 @@ Hàng đợi chỉ nằm trong bộ nhớ: thoát app giữa chừng thì các b
 
 &#91;embedded content: phác thảo màn hình chính\]
 
-Lưới tin có 12 cột; bố cục lưu tự động sau mỗi lần kéo. App hỗ trợ giao diện sáng và tối. Thanh bên phần nhạc gồm: Thư viện, Bài đã thích, Nghe gần đây, Nghe nhiều nhất, các nhãn, các playlist.
+Lưới tin có 12 cột; bố cục lưu tự động sau mỗi lần kéo. App hỗ trợ giao diện sáng và tối. Màu nền: tối Charcoal / Slate Dark (`#12151C`–`#181A20`), sáng Warm Off-White / Paper Cream (`#F8F6F1`–`#FAF9F6`). Người dùng chọn một trong 3 kiểu bề mặt: phẳng nổi nhẹ (Flat Solid with Subtle Elevation), kính mờ trong suốt (Frosted / Translucent Layer), gradient lưới mềm (Soft Mesh / Ambient Gradient). Chế độ màu và kiểu bề mặt được lưu. Thanh bên phần nhạc gồm: Thư viện, Bài đã thích, Nghe gần đây, Nghe nhiều nhất, các nhãn, các playlist.
 
 &#91;embedded content: đảo nhạc nổi · 2 trạng thái\]
 
@@ -111,7 +113,7 @@ App gồm 2 tiến trình, đều viết bằng Rust, không dùng WebView:
 
 | Tiến trình | Giao diện | Việc |
 | --- | --- | --- |
-| `app` (cửa sổ chính) | Dioxus native, bộ vẽ Blitz (HTML/CSS vẽ native, không chạy JavaScript) | Lưới tin, quản lý nguồn, thư viện nhạc, playlist, nhãn, thống kê, hàng đợi N15, cài đặt. Đóng cửa sổ thì tiến trình thoát hẳn để giải phóng RAM |
+| `app` (cửa sổ chính) | Slint | Lưới tin, quản lý nguồn, thư viện nhạc, playlist, nhãn, thống kê, hàng đợi N15, cài đặt. Đóng cửa sổ thì tiến trình thoát hẳn để giải phóng RAM |
 | `player` (chạy nền) | Slint | Giải mã và phát nhạc, đảo nhạc, biểu tượng khay. Chạy suốt khi có nhạc hoặc khi app đang mở; menu khay mở lại cửa sổ chính hoặc thoát cả hai |
 
 - Mở app: `app` khởi động; nếu `player` chưa chạy thì `app` khởi động `player`.
@@ -122,13 +124,13 @@ App gồm 2 tiến trình, đều viết bằng Rust, không dùng WebView:
 
 | Thành phần | Đề xuất |
 | --- | --- |
-| Cửa sổ chính | Dioxus native (Blitz) |
+| Cửa sổ chính | Slint (ADR-003) |
 | Trình phát, đảo nhạc | Slint |
 | Giải mã nhạc | Symphonia (MP3, AAC-LC trong M4A/MP4, WAV, Vorbis trong OGG) |
 | Xuất âm thanh | cpal (WASAPI trên Windows; ALSA/PulseAudio/PipeWire trên Linux) |
 | Biểu tượng khay | tray-icon (hoặc ksni trên Linux, chốt ở giai đoạn 0) |
 | IPC giữa 2 tiến trình | Local socket (named pipe trên Windows, Unix socket trên Linux) qua crate interprocess; mỗi dòng một tin nhắn JSON |
-| Lưới kéo thả | Tự viết bằng Dioxus (12 cột, kéo, đổi cỡ) |
+| Lưới kéo thả | Tự viết bằng Slint (12 cột, kéo, đổi cỡ) |
 | Tải feed, trang, file nhạc | reqwest |
 | Phân tích RSS/Atom | feed-rs |
 | Phân tích sitemap | quick-xml |
@@ -153,17 +155,17 @@ App gồm 2 tiến trình, đều viết bằng Rust, không dùng WebView:
 
 **Yêu cầu an toàn:**
 
-- Nội dung lấy từ trang báo phải được lọc HTML (ammonia) trước khi hiển thị, kể cả khi Blitz không chạy JavaScript.
+- Nội dung lấy từ trang báo phải được lọc HTML (ammonia) trước khi hiển thị; giao diện Slint chỉ hiện văn bản thuần lấy từ HTML đã lọc.
 - App không chạy JavaScript từ nguồn ngoài.
 - Kênh IPC chỉ mở cho người dùng hiện tại trên máy; `player` kiểm tra mọi tin nhắn nhận được, bỏ tin sai định dạng, chỉ phát file nằm trong thư viện của app.
 
 ## Kế hoạch
 
-Khoảng 31–39 ngày làm việc cho một lập trình viên toàn thời gian. Đây là ước tính, chưa tính thời gian học Rust, Dioxus và Slint nếu mới bắt đầu.
+Khoảng 31–39 ngày làm việc cho một lập trình viên toàn thời gian. Đây là ước tính, chưa tính thời gian học Rust và Slint nếu mới bắt đầu.
 
 | Giai đoạn | Việc chính | Xong khi | Ngày công |
 | --- | --- | --- | --- |
-| 0. Thử rủi ro | Dựng khung 2 tiến trình; trên cả hai hệ điều hành thử: Blitz vẽ được lưới tin và nội dung bài, phát và **tua** MP3/M4A/MP4/WAV/OGG bằng Symphonia + cpal, tên trong bộ trộn âm, đảo nhạc Slint (không viền, trong suốt, luôn trên cùng), khay cùng vòng lặp sự kiện của Slint, IPC, lấy `client_id` API SoundCloud và Jamendo, đóng gói ffmpeg và 2 tiến trình | Chạy được, hoặc đã chọn cách thay thế | 4–5 |
+| 0. Thử rủi ro | Dựng khung 2 tiến trình; trên cả hai hệ điều hành thử: giao diện cửa sổ chính (Blitz, sau đó Slint theo ADR-003), phát và **tua** MP3/M4A/MP4/WAV/OGG bằng Symphonia + cpal, tên trong bộ trộn âm, đảo nhạc Slint (không viền, trong suốt, luôn trên cùng), khay cùng vòng lặp sự kiện của Slint, IPC, lấy `client_id` API SoundCloud và Jamendo, đóng gói ffmpeg và 2 tiến trình | Chạy được, hoặc đã chọn cách thay thế | 4–5 |
 | 1. Lấy tin | T1, T5, T6; SQLite | Thêm 5 nguồn RSS thật, đọc được, mở lại vẫn còn | 4–5 |
 | 2. Quét trang | T2 | Dán 5 trang báo thật không dùng link RSS, app tự ra danh sách bài | 4–5 |
 | 3. Bố cục | T3, T4 | Kéo, đổi cỡ, khởi động lại vẫn đúng | 5–6 |
@@ -175,11 +177,11 @@ Hết giai đoạn 4 là có bản dùng được hằng ngày. T9 và N7 để 
 
 ## Rủi ro và điểm cần chốt
 
-Rủi ro lớn nhất là độ trưởng thành của Dioxus native (Blitz), nên được thử ngay ở giai đoạn 0.
+Rủi ro Blitz đã xử lý ở giai đoạn 0: cửa sổ chính chuyển sang Slint (ADR-003).
 
 | Rủi ro | Cách xử lý |
 | --- | --- |
-| Dioxus native (Blitz) còn mới: thiếu CSS, lỗi bố cục, sự kiện kéo thả hoặc hiệu năng chưa ổn (`PENDING_CONFIRMATION`) | Thử ở giai đoạn 0 với lưới tin và trang đọc bài thật; nếu không đạt, chuyển cửa sổ chính sang Slint (ghi ADR) |
+| Slint chưa có làm mờ nền (backdrop blur); kiểu "kính mờ" chỉ là lớp bán trong suốt | Chấp nhận ở v1; xem lại khi Slint hỗ trợ |
 | Lưới kéo thả phải tự viết, không có thư viện sẵn | Giới hạn ở 12 cột, kéo và đổi cỡ theo ô; cộng thêm ngày công ở giai đoạn 3 |
 | Symphonia không giải mã Opus và HE-AAC; một số M4A hoặc WebM không phát được | Kiểm tra lúc import (N1) và lúc tải (N15); báo rõ, hoặc chuyển sang MP3 bằng ffmpeg nếu người dùng đồng ý |
 | Khay hệ thống trên Linux cần vòng lặp GTK (tray-icon) có thể xung đột với vòng lặp sự kiện của Slint | Thử ở giai đoạn 0; thay thế: ksni (StatusNotifierItem, không cần GTK) |

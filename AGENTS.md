@@ -3,7 +3,7 @@
 
 > **Purpose:** Hợp đồng vận hành bắt buộc cho mọi AI coding agent, reviewer và automation trong repo này.
 >
-> **Project:** App desktop đọc tin RSS/trang báo và nghe nhạc thư viện riêng (Rust: Dioxus native/Blitz + Slint + Symphonia + SQLite, không WebView, 2 tiến trình `app` và `player`), Windows và Linux
+> **Project:** App desktop đọc tin RSS/trang báo và nghe nhạc thư viện riêng (Rust: Slint + Symphonia + SQLite, không WebView, 2 tiến trình `app` và `player`), Windows và Linux
 > **Baseline date:** 2026-12-09
 > **Primary language:** tiếng Việt cho tài liệu và giao diện; tiếng Anh cho identifier
 > **Method:** Specification-Driven Development (SDD)
@@ -21,7 +21,7 @@ Khi tài liệu xung đột: không tự chọn. Ghi điểm cần chốt vào m
 
 ### 1.1 Không bịa dữ kiện
 
-Không bịa: cấu trúc HTML/RSS/sitemap của một trang cụ thể, hành vi API của SoundCloud/Jamendo/Internet Archive, định dạng mà Symphonia giải mã được, khả năng hiện tại của Dioxus native/Blitz và Slint, kết quả test. Chưa kiểm được thì ghi `UNKNOWN` / `PENDING_CONFIRMATION` và đưa vào việc thử ở giai đoạn 0.
+Không bịa: cấu trúc HTML/RSS/sitemap của một trang cụ thể, hành vi API của SoundCloud/Jamendo/Internet Archive, định dạng mà Symphonia giải mã được, khả năng hiện tại của Slint, kết quả test. Chưa kiểm được thì ghi `UNKNOWN` / `PENDING_CONFIRMATION` và đưa vào việc thử ở giai đoạn 0.
 
 ---
 
@@ -52,7 +52,7 @@ Không bịa: cấu trúc HTML/RSS/sitemap của một trang cụ thể, hành v
 
 - **Tải nhạc (N15):** chỉ tải khi nguồn cho phép tải (link file trực tiếp, link tải công khai, SoundCloud `downloadable`, Jamendo, Internet Archive). Không viết code tải, tách hoặc giải mã luồng từ YouTube, luồng phát trực tuyến, nội dung DRM. Không tích hợp y2mate hay trang chuyển đổi tương tự.
 - **Quét trang (T2, T10):** tôn trọng `robots.txt`, User-Agent ghi rõ tên app, giới hạn tốc độ theo `spec.md`. Không vượt lớp chặn bot: không giả dấu vân tay TLS/trình duyệt, không plugin "stealth", không giải CAPTCHA tự động hay dịch vụ giải chặn.
-- **Nội dung ngoài:** mọi HTML từ feed/trang phải qua lọc (ammonia) trước khi hiển thị. Không đưa HTML chưa lọc vào `dangerous_inner_html` của Dioxus. Không chạy JavaScript từ nguồn ngoài.
+- **Nội dung ngoài:** mọi HTML từ feed/trang phải qua lọc (ammonia) trước khi hiển thị. Không hiển thị nội dung chưa lọc. Không chạy JavaScript từ nguồn ngoài.
 - **IPC giữa `app` và `player`:** kênh local socket chỉ cho người dùng hiện tại; `player` kiểm tra mọi tin nhắn, bỏ tin sai định dạng, chỉ phát file nằm trong thư viện của app.
 - **Secret:** `client_id` SoundCloud/Jamendo để trong `.env` (không commit), có `.env.example`.
 - **File tải về:** kiểm tra đúng là âm thanh/video trước khi đưa vào thư viện; tải vào file tạm, lỗi/huỷ thì xoá. Không chạy file tải về.

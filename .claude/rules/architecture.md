@@ -14,7 +14,7 @@ paths:
 | `crates/music-core` | Thư viện nhạc, giải mã (Symphonia), kiểm tra file phát được, quy trình tải N15, gọi ffmpeg | Phụ thuộc UI; xuất tiếng; tải từ nguồn không cho tải |
 | `crates/storage` | SQLite (rusqlite, WAL), migration, truy vấn | Chứa logic quét/tải; sửa migration đã phát hành |
 | `crates/ipc` | Kiểu tin nhắn `app` ↔ `player` (serde, JSON lines), kết nối local socket (interprocess) | Chứa logic phát nhạc hay UI |
-| `apps/app` | Dioxus native (Blitz): lưới tin, nguồn, thư viện, playlist, nhãn, thống kê, hàng đợi N15, cài đặt; khởi động `player` nếu chưa chạy | Phát tiếng; chạy JavaScript ngoài; render HTML chưa lọc |
+| `apps/app` | Slint (ADR-003): lưới tin, nguồn, thư viện, playlist, nhãn, thống kê, hàng đợi N15, cài đặt; khởi động `player` nếu chưa chạy | Phát tiếng; chạy JavaScript ngoài; hiển thị nội dung chưa lọc |
 | `apps/player` | Slint: đảo nhạc; khay; xuất tiếng (cpal) từ bộ giải mã của `music-core`; nguồn sự thật về trạng thái phát | Ghi dữ liệu ngoài `plays` và cài đặt phát nhạc; phát file ngoài thư viện |
 
 - Phụ thuộc: `app` → `news-core`, `music-core`, `storage`, `ipc`; `player` → `music-core`, `storage`, `ipc`. Các crate trong `crates/` không phụ thuộc nhau, trừ khi có ADR. Không có vòng lặp.

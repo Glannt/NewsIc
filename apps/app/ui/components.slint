@@ -1,0 +1,182 @@
+import { Theme, SurfaceStyle } from "theme.slint";
+
+export struct Article {
+    title: string,
+    category: string,
+    minutes: int,
+    // Màu nền ô ảnh giữ chỗ (0–3) cho tới khi có ảnh thật.
+    tone: int,
+}
+
+export struct Track {
+    title: string,
+    artist: string,
+}
+
+export component Icon inherits Image {
+    in property <brush> tint: Theme.text;
+    width: 20px;
+    height: 20px;
+    colorize: tint;
+}
+
+export component IconButton inherits Rectangle {
+    in property <image> icon;
+    in property <length> size: 36px;
+    in property <brush> tint: Theme.text;
+    callback clicked();
+    width: size;
+    height: size;
+    border-radius: size / 2;
+    background: ta.has-hover ? Theme.accent-soft : transparent;
+    Icon {
+        source: root.icon;
+        tint: root.tint;
+        width: root.size * 0.55;
+        height: root.size * 0.55;
+    }
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+// Lớp bề mặt dùng chung: thẻ, ô tìm kiếm, hộp cài đặt.
+export component Surface inherits Rectangle {
+    in property <length> radius: 14px;
+    background: Theme.card;
+    border-radius: radius;
+    border-width: 1px;
+    border-color: Theme.card-border;
+    drop-shadow-blur: Theme.shadow-blur;
+    drop-shadow-offset-y: 2px;
+    drop-shadow-color: Theme.shadow;
+}
+
+export component NavItem inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> active;
+    callback clicked();
+    height: 38px;
+    border-radius: 9px;
+    background: active ? Theme.accent-soft : (ta.has-hover ? Theme.line : transparent);
+    HorizontalLayout {
+        padding-left: 10px;
+        spacing: 12px;
+        alignment: start;
+        Icon {
+            y: (parent.height - self.height) / 2;
+            source: root.icon;
+            tint: root.active ? Theme.accent : Theme.text;
+        }
+        Text {
+            text: root.label;
+            vertical-alignment: center;
+            color: root.active ? Theme.accent : Theme.text;
+            font-size: 14px;
+        }
+    }
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+export component SectionLabel inherits Text {
+    color: Theme.muted;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.6px;
+}
+
+// Ô giữ chỗ cho ảnh bìa / ảnh bài.
+export component Placeholder inherits Rectangle {
+    in property <int> tone;
+    in property <image> icon: @image-url("icons/news.svg");
+    border-radius: 10px;
+    clip: true;
+    background: tone == 1
+        ? @linear-gradient(135deg, #F2B880 0%, #E07A5F 100%)
+        : tone == 2
+            ? @linear-gradient(135deg, #9BB8F5 0%, #5B7FD6 100%)
+            : tone == 3
+                ? @linear-gradient(135deg, #A8D8C1 0%, #4FA37F 100%)
+                : Theme.placeholder;
+    Icon {
+        source: root.icon;
+        width: 32px;
+        height: 32px;
+        tint: root.tone == 0 ? Theme.muted : #FFFFFFCC;
+    }
+}
+
+export component ArticleCard inherits Surface {
+    in property <Article> article;
+    callback open();
+    VerticalLayout {
+        padding: 14px;
+        spacing: 10px;
+        Placeholder {
+            tone: root.article.tone;
+            min-height: 80px;
+            vertical-stretch: 1;
+        }
+        Text {
+            text: root.article.title;
+            color: Theme.text;
+            font-size: 14px;
+            font-weight: 600;
+            wrap: word-wrap;
+            overflow: elide;
+            max-height: 58px;
+        }
+        HorizontalLayout {
+            Text {
+                text: "\{root.article.minutes} phút đọc";
+                color: Theme.muted;
+                font-size: 12px;
+            }
+            Text {
+                text: root.article.category;
+                color: Theme.muted;
+                font-size: 12px;
+                horizontal-alignment: right;
+            }
+        }
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.open(); }
+    }
+}
+
+export component Waveform inherits HorizontalLayout {
+    in property <brush> color: Theme.muted;
+    spacing: 3px;
+    alignment: start;
+    for h in [6, 10, 14, 9, 18, 12, 20, 8, 15, 11, 22, 13, 9, 17, 10, 19, 7, 14, 11, 16, 8, 12, 18, 9, 13, 7, 10, 15, 6, 11] : Rectangle {
+        y: (parent.height - self.height) / 2;
+        width: 2px;
+        height: h * 1px;
+        border-radius: 1px;
+        background: root.color;
+    }
+}
+
+export component Choice inherits Rectangle {
+    in property <string> label;
+    in property <bool> selected;
+    callback clicked();
+    height: 32px;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: selected ? Theme.accent : Theme.line;
+    background: selected ? Theme.accent-soft : (ta.has-hover ? Theme.line : transparent);
+    Text {
+        text: root.label;
+        color: root.selected ? Theme.accent : Theme.text;
+        font-size: 13px;
+    }
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}

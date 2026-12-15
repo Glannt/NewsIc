@@ -1,0 +1,52 @@
+// Giao diện sáng/tối và 3 kiểu bề mặt (spec.md mục "Giao diện").
+
+export enum SurfaceStyle {
+    // Nền phẳng, thẻ nổi nhẹ bằng bóng đổ.
+    flat,
+    // Lớp mờ trong suốt trên nền gradient dịu. Slint chưa có làm mờ nền phía sau (backdrop blur),
+    // nên "kính mờ" ở đây là thẻ bán trong suốt + viền sáng.
+    frosted,
+    // Nền gradient lưới mềm (mesh) với các vùng màu ambient.
+    mesh,
+}
+
+export global Theme {
+    in-out property <bool> dark: false;
+    in-out property <SurfaceStyle> surface: SurfaceStyle.flat;
+
+    // Charcoal / Slate Dark (#12151C – #181A20) và Warm Off-White / Paper Cream (#F8F6F1 – #FAF9F6).
+    out property <color> bg: dark ? #12151C : #F8F6F1;
+    out property <color> bg-alt: dark ? #181A20 : #FAF9F6;
+    out property <color> text: dark ? #E7E9EE : #1D2230;
+    out property <color> muted: dark ? #8E96A3 : #6B6F78;
+    out property <color> accent: dark ? #5B8DF2 : #2F6FED;
+    out property <color> accent-soft: dark ? #5B8DF22E : #2F6FED1F;
+    out property <color> on-accent: #FFFFFF;
+    out property <color> line: dark ? #FFFFFF14 : #1D223014;
+    out property <color> placeholder: dark ? #232733 : #EEEBE3;
+
+    // Thẻ, thanh bên, thanh phát theo kiểu bề mặt.
+    out property <color> card: surface == SurfaceStyle.frosted
+        ? (dark ? #1E2230A6 : #FFFFFFA6)
+        : (dark ? #1B1E26 : #FFFFFF);
+    out property <color> panel: surface == SurfaceStyle.flat
+        ? bg-alt
+        : (surface == SurfaceStyle.frosted ? (dark ? #181A2099 : #FAF9F699) : (dark ? #181A20D9 : #FAF9F6D9));
+    out property <color> card-border: surface == SurfaceStyle.frosted
+        ? (dark ? #FFFFFF1F : #FFFFFFCC)
+        : line;
+    out property <color> shadow: surface == SurfaceStyle.frosted ? transparent : (dark ? #00000073 : #1D22301A);
+    out property <length> shadow-blur: surface == SurfaceStyle.flat ? 12px : 18px;
+
+    // Nền cửa sổ: phẳng, hoặc gradient ambient phía sau các lớp.
+    out property <brush> backdrop: surface == SurfaceStyle.flat
+        ? bg
+        : (dark
+            ? @linear-gradient(135deg, #141824 0%, #12151C 45%, #1A1626 100%)
+            : @linear-gradient(135deg, #F7F1E6 0%, #F8F6F1 50%, #EEF1F7 100%));
+    // Các vùng màu mềm của kiểu mesh (frosted dùng nhạt hơn).
+    out property <float> blob-opacity: surface == SurfaceStyle.mesh ? 1.0 : (surface == SurfaceStyle.frosted ? 0.6 : 0.0);
+    out property <color> blob-a: dark ? #3B5BDB55 : #8FB3FF66;
+    out property <color> blob-b: dark ? #9C36B544 : #F7C6A366;
+    out property <color> blob-c: dark ? #0CA67844 : #B8E6D066;
+}

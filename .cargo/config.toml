@@ -1,0 +1,4 @@
+# Linker: rust-lld (đi kèm toolchain Rust, không cần cài thêm).
+# Linux x86_64 đã dùng rust-lld mặc định từ Rust 1.90, nên chỉ cần khai báo cho Windows.
+[target.x86_64-pc-windows-msvc]
+linker = "rust-lld.exe"

@@ -32,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Blitz (winit, fontconfig, rfd/GTK) và Slint (winit, fontconfig, xkbcommon) cần thư viện hệ thống.
+      # Slint (winit, fontconfig, xkbcommon, Wayland) và tray-icon (GTK) cần thư viện hệ thống.
       - name: Linux system libraries
         if: runner.os == 'Linux'
         run: |

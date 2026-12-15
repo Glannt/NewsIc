@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 slint::slint! {
+    #[edition = "1.19"]
     export component PlayerIsland inherits Window {
         title: "Đảo nhạc";
         width: 360px;
