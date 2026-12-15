@@ -10,7 +10,7 @@ Mỗi việc thử ghi kết quả thành một ADR trong `docs/adr/`.
 | ID | Việc | Phụ thuộc | Trạng thái |
 | --- | --- | --- | --- |
 | P0-01 | Dựng khung: Cargo workspace (`crates/news-core`, `music-core`, `storage`, `ipc`, `apps/app` Dioxus native, `apps/player` Slint), CI chạy fmt/clippy/test trên Windows và Linux | — | IN_REVIEW (CI chưa chạy trên GitHub) |
-| P0-02 | Blitz: vẽ thử lưới tin 12 cột có kéo/đổi cỡ và trang đọc bài (HTML đã lọc); ghi CSS/sự kiện thiếu | P0-01 | TODO |
+| P0-02 | Blitz: vẽ thử lưới tin 12 cột có kéo/đổi cỡ và trang đọc bài (HTML đã lọc); ghi CSS/sự kiện thiếu | P0-01 | IN_REVIEW (Windows xong, Linux chưa thử; ADR-002) |
 | P0-03 | Phát và tua MP3/M4A/MP4/WAV/OGG bằng Symphonia + cpal trên Windows và Linux; ghi định dạng không giải mã được | P0-01 | TODO |
 | P0-04 | Tên `player` trong bộ trộn âm Windows/Linux | P0-03 | TODO |
 | P0-05 | Đảo nhạc Slint: không viền, trong suốt, luôn trên cùng (Windows, Linux X11, Wayland) | P0-01 | TODO |
