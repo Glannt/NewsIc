@@ -27,7 +27,7 @@ Mỗi việc thử ghi kết quả thành một ADR trong `docs/adr/`.
 | ID | Việc | Chức năng | Phụ thuộc | Trạng thái |
 | --- | --- | --- | --- | --- |
 | P1-01 | Schema SQLite + migration (`crates/storage`): `sources`, `articles`, `panels`, `settings`; lưu trạng thái cửa sổ chính; bảng `pages`; lưu bố cục, nguồn, giao diện; lịch dọn tin cũ trong Cài đặt; thanh tiêu đề tự vẽ | — | P0-01 | IN_REVIEW (Windows xong, Linux chưa thử; ADR-004) |
-| P1-02 | Tải + phân tích RSS/Atom, lọc HTML, báo lỗi theo nguồn | T1 | P1-01 | TODO |
+| P1-02 | Tải + phân tích RSS/Atom, lọc HTML, báo lỗi theo nguồn | T1 | P1-01 | IN_REVIEW (tải nền khi mở app và khi thêm nguồn; ETag, làm mới theo chu kỳ ở P1-03) |
 | P1-03 | Làm mới bằng tay và theo chu kỳ, ETag/If-Modified-Since | T5 | P1-02 | TODO |
 | P1-04 | Xem bài: tiêu đề, ảnh, tóm tắt, mở trình duyệt | T6 | P1-02 | TODO |
 
@@ -53,8 +53,8 @@ Mỗi việc thử ghi kết quả thành một ADR trong `docs/adr/`.
 | --- | --- | --- | --- | --- |
 | P4-01 | Schema: `tracks`, `playlists`, `playlist_items`, `tags`, `track_tags`, `plays` | — | P1-01 | TODO |
 | P4-02 | Import file, chép vào thư viện, kiểm tra giải mã được | N1 | P4-01, P0-03 | TODO |
-| P4-03 | Thư viện: tìm, sắp xếp, đổi tên, xoá | N2 | P4-02 | TODO |
-| P4-04 | Trình phát (`player`) + điều khiển qua IPC + phát nền + chế độ lặp + trộn bài | N3, N4, N11 | P4-02, P0-07 | TODO |
+| P4-03 | Thư viện: tìm, sắp xếp, đổi tên, xoá | N2 | P4-02 | TODO (đã có giao diện mẫu: bộ lọc nút bo tròn, danh sách bài có sóng âm) |
+| P4-04 | Trình phát (`player`) + điều khiển qua IPC + phát nền + chế độ lặp + trộn bài | N3, N4, N11 | P4-02, P0-07 | TODO (đã có giao diện: hộp hàng chờ, nút trộn, lặp danh sách / lặp một bài có huy hiệu "1") |
 | P4-05 | Đảo nhạc nổi | N8 | P4-04, P0-05 | TODO |
 | P4-06 | Chạy ngầm ở khay | N9 | P4-04, P0-06, P0-07 | TODO |
 | P4-07 | Âm lượng riêng | N10 | P4-04, P0-04 | TODO |

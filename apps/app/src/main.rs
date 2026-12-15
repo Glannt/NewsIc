@@ -3,6 +3,7 @@
 
 mod board;
 mod cleanup;
+mod fetch;
 mod state;
 mod window_state;
 
@@ -329,23 +330,33 @@ fn wire_board(ui: &MainWindow, state: &Shared) {
     ui.on_panel_cycle_topic(move |p, i| cycle((p, i)));
 }
 
-fn wire_sources(ui: &MainWindow, state: &Shared) {
-    let (weak, st) = (ui.as_weak(), state.clone());
+fn wire_sources(ui: &MainWindow, state: &Shared, path: Option<&PathBuf>) {
+    let (weak, shared, path) = (ui.as_weak(), state.clone(), path.cloned());
     ui.on_add_source(move |url| {
         let Some(ui) = weak.upgrade() else { return };
         let url = url.trim();
-        let mut st = st.borrow_mut();
-        let error = match source_name(url) {
-            Ok(name) => match report(&ui, "thêm nguồn", st.db.add_source(&name, url, now())) {
-                Some(true) => "",
-                Some(false) => "Nguồn này đã có",
-                None => "Không lưu được nguồn",
-            },
-            Err(e) => e,
+        let added = {
+            let mut st = shared.borrow_mut();
+            let error = match source_name(url) {
+                Ok(name) => match report(&ui, "thêm nguồn", st.db.add_source(&name, url, now()))
+                {
+                    Some(true) => "",
+                    Some(false) => "Nguồn này đã có",
+                    None => "Không lưu được nguồn",
+                },
+                Err(e) => e,
+            };
+            ui.set_source_error(error.into());
+            report(&ui, "đọc nguồn", st.reload_sources());
+            refresh(&ui, &st);
+            st.sources
+                .iter()
+                .find(|s| error.is_empty() && s.url == url)
+                .map(|s| s.id)
         };
-        ui.set_source_error(error.into());
-        report(&ui, "đọc nguồn", st.reload_sources());
-        refresh(&ui, &st);
+        if let Some(id) = added {
+            run_fetch(&ui, &shared, path.as_ref(), Some(id));
+        }
     });
     let (weak, st) = (ui.as_weak(), state.clone());
     ui.on_remove_source(move |index| {
@@ -507,6 +518,102 @@ fn wire_cleanup(ui: &MainWindow, state: &Shared, path: Option<&PathBuf>) -> slin
     timer
 }
 
+/// shortcut: nhạc mẫu (tên bài tự đặt); thay bằng thư viện thật và `player` qua IPC ở P0-07 / P4.
+fn sample_music(ui: &MainWindow) {
+    let track = |title: &str, artist: &str, length: &str, tone, tag: &str, added: &str| Track {
+        title: title.into(),
+        artist: artist.into(),
+        length: length.into(),
+        tone,
+        tag: tag.into(),
+        added: added.into(),
+    };
+    let library = vec![
+        track(
+            "Morning Lofi",
+            "Coffee & Books",
+            "3:45",
+            1,
+            "Lofi",
+            "2 ngày trước",
+        ),
+        track(
+            "Autumn Leaves",
+            "Chill Guitar",
+            "4:12",
+            2,
+            "Acoustic",
+            "1 tuần trước",
+        ),
+        track(
+            "Rainy Window",
+            "Lofi Beats",
+            "2:58",
+            3,
+            "Lofi",
+            "2 tuần trước",
+        ),
+        track(
+            "Deep Focus",
+            "Ambient",
+            "5:07",
+            0,
+            "Tập trung",
+            "1 tháng trước",
+        ),
+        track("Night Drive", "Synth Club", "3:31", 2, "", "3 tháng trước"),
+    ];
+    ui.set_now_playing(library[0].clone());
+    ui.set_queue(ModelRc::new(VecModel::from(library[1..4].to_vec())));
+    ui.set_library(ModelRc::new(VecModel::from(library)));
+}
+
+// ---- tải feed (T1) ----
+
+/// Tải feed trên luồng nền (`only`: một nguồn vừa thêm; `None`: mọi nguồn), xong thì gọi `feeds-fetched`.
+fn run_fetch(ui: &MainWindow, state: &Shared, path: Option<&PathBuf>, only: Option<i64>) {
+    let sources: Vec<storage::Source> = state
+        .borrow()
+        .sources
+        .iter()
+        .filter(|s| only.is_none_or(|id| s.id == id))
+        .cloned()
+        .collect();
+    if sources.is_empty() {
+        return;
+    }
+    ui.set_fetch_status("Đang tải tin…".into());
+    let t = now();
+    let message = |r: storage::Result<fetch::Outcome>| {
+        r.map_or_else(|e| format!("Lỗi lưu bài: {e}"), |o| o.message())
+    };
+    let Some(path) = path.cloned() else {
+        // shortcut: CSDL trong bộ nhớ (không mở được file) không chia sẻ được với luồng nền nên tải
+        // ngay trên luồng UI, cửa sổ đứng vài giây; chỉ xảy ra khi đã báo lỗi CSDL.
+        let msg = message(fetch::fetch_all(&mut state.borrow_mut().db, &sources, t));
+        ui.invoke_feeds_fetched(msg.into());
+        return;
+    };
+    let weak = ui.as_weak();
+    std::thread::spawn(move || {
+        let msg =
+            message(Db::open(&path).and_then(|mut db| fetch::fetch_all(&mut db, &sources, t)));
+        let _ = weak.upgrade_in_event_loop(move |ui| ui.invoke_feeds_fetched(msg.into()));
+    });
+}
+
+fn wire_fetch(ui: &MainWindow, state: &Shared) {
+    let (weak, st) = (ui.as_weak(), state.clone());
+    ui.on_feeds_fetched(move |msg| {
+        let Some(ui) = weak.upgrade() else { return };
+        let mut st = st.borrow_mut();
+        report(&ui, "đọc bài", st.reload_articles());
+        report(&ui, "đọc nguồn", st.reload_sources());
+        ui.set_fetch_status(msg);
+        refresh(&ui, &st);
+    });
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Cần backend winit để kéo/đổi cỡ cửa sổ không viền.
     slint::BackendSelector::new()
@@ -534,24 +641,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .map(SharedString::from)
             .to_vec(),
     )));
-    ui.set_now_playing(Track {
-        title: "Morning Lofi".into(),
-        artist: "Coffee & Books".into(),
-    });
-    ui.set_queue(ModelRc::new(VecModel::from(vec![
-        Track {
-            title: "Autumn Leaves".into(),
-            artist: "Chill Guitar".into(),
-        },
-        Track {
-            title: "Rainy Window".into(),
-            artist: "Lofi Beats".into(),
-        },
-        Track {
-            title: "Deep Focus".into(),
-            artist: "Ambient".into(),
-        },
-    ])));
+    sample_music(&ui);
 
     let saved_window = {
         let st = state.borrow();
@@ -566,7 +656,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     wire_window(&ui, &state);
     wire_board(&ui, &state);
-    wire_sources(&ui, &state);
+    wire_sources(&ui, &state, path.as_ref());
+    wire_fetch(&ui, &state);
+    run_fetch(&ui, &state, path.as_ref(), None);
     let _cleanup_timer = wire_cleanup(&ui, &state, path.as_ref());
 
     ui.show()?;

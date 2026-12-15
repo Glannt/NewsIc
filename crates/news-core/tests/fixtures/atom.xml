@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Blog mẫu</title>
+  <id>urn:uuid:blog</id>
+  <updated>2026-12-14T08:00:00Z</updated>
+  <entry>
+    <title>Robot lắp ráp trong nhà máy</title>
+    <link href="https://blog.example/robot"/>
+    <id>urn:uuid:1</id>
+    <updated>2026-12-14T08:00:00Z</updated>
+    <summary type="html">&lt;p&gt;Dây chuyền &lt;img src="javascript:x()"&gt;tự động.&lt;/p&gt;</summary>
+    <category term="tu-dong-hoa"/>
+  </entry>
+</feed>

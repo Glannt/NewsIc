@@ -1,5 +1,6 @@
 //! Tải và phân tích feed/trang báo, quét trang (T1, T2), lọc HTML.
 
+pub mod feed;
 pub mod topic;
 
 /// Lọc HTML lấy từ feed/trang trước khi hiển thị (AGENTS.md §3).

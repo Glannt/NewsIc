@@ -51,9 +51,7 @@ fn default_pages() -> Vec<Page> {
     ]
 }
 
-/// Lần đầu: bố cục mặc định, 2 nguồn gợi ý và vài bài mẫu.
-///
-/// shortcut: bài mẫu có link `newsic:mau/N`; bỏ khi P1-02 tải được RSS thật.
+/// Lần đầu: bố cục mặc định và 2 nguồn gợi ý (bài thật tải ở lần làm mới đầu tiên).
 fn seed(db: &mut Db, now: i64) -> storage::Result<()> {
     if db.layout()?.is_empty() {
         db.save_layout(&to_stored(&default_pages()))?;
@@ -62,8 +60,8 @@ fn seed(db: &mut Db, now: i64) -> storage::Result<()> {
         return Ok(());
     }
     db.add_source(
-        "VnExpress Số hoá",
-        "https://vnexpress.net/rss/so-hoa.rss",
+        "VnExpress Khoa học công nghệ",
+        "https://vnexpress.net/rss/khoa-hoc-cong-nghe.rss",
         now,
     )?;
     db.add_source(
@@ -71,48 +69,6 @@ fn seed(db: &mut Db, now: i64) -> storage::Result<()> {
         "https://vnexpress.net/rss/kinh-doanh.rss",
         now,
     )?;
-    let samples = [
-        (
-            "Trí tuệ nhân tạo thế hệ mới định hình tương lai công nghệ",
-            "Chip AI mới cho điện thoại",
-        ),
-        (
-            "Phát hiện đoạn tường Vạn lý Trường thành mới ở Bắc Kinh",
-            "Đội khảo cổ khai quật tiền đồn",
-        ),
-        (
-            "Lãi suất tiết kiệm tiếp tục giảm",
-            "Nhiều ngân hàng điều chỉnh biểu lãi suất",
-        ),
-        ("Kinh tế số Việt Nam tăng trưởng ấn tượng trong năm", ""),
-        (
-            "Quốc hội thông qua luật dữ liệu",
-            "Đại biểu biểu quyết tán thành",
-        ),
-        ("Tổng thống Mỹ thăm châu Âu", ""),
-        (
-            "Đội tuyển giành chiến thắng ở trận mở màn",
-            "Huấn luyện viên hài lòng",
-        ),
-        (
-            "Robot thay người trong dây chuyền lắp ráp",
-            "Nhà máy thông minh ở Bắc Ninh",
-        ),
-        ("Bệnh viện mở khoa dinh dưỡng mới", ""),
-        ("Tuyển sinh đại học năm 2027 có gì mới", ""),
-        ("Một ngày ở phố cổ", ""),
-    ];
-    for ((title, summary), n) in samples.into_iter().zip(0i64..) {
-        db.insert_article(&storage::Article {
-            title: title.into(),
-            summary: (!summary.is_empty()).then(|| summary.into()),
-            link: format!("newsic:mau/{n}"),
-            topic: Some(classify(title, summary, &[], "").key().into()),
-            published_at: None,
-            // Cách nhau 40 phút để danh sách "Tin mới" có thứ tự.
-            fetched_at: now - n * 2400,
-        })?;
-    }
     db.set_setting("seeded", "1")
 }
 
@@ -209,6 +165,7 @@ impl State {
             .map(|s| SourceData {
                 name: s.name.as_str().into(),
                 url: s.url.as_str().into(),
+                error: s.last_error.as_deref().unwrap_or_default().into(),
             })
             .collect()
     }
@@ -272,9 +229,33 @@ mod tests {
 
     #[test]
     fn first_load_seeds_once_and_routes_by_topic() {
-        let s = State::load(Db::open_in_memory().unwrap(), 1_000_000).unwrap();
+        let mut s = State::load(Db::open_in_memory().unwrap(), 1_000_000).unwrap();
         assert_eq!(s.sources.len(), 2);
-        assert_eq!(s.articles.len(), 11);
+        assert_eq!(s.articles.len(), 0, "không còn bài mẫu");
+        let item = |title: &str, link: &str| news_core::feed::FeedItem {
+            title: title.into(),
+            summary: None,
+            link: link.into(),
+            image: None,
+            published_at: None,
+            categories: Vec::new(),
+        };
+        let items = vec![
+            item("Chip AI mới cho điện thoại", "https://a.vn/1"),
+            item("Lãi suất tiết kiệm giảm", "https://a.vn/2"),
+            item("Kinh tế số tăng trưởng", "https://a.vn/3"),
+            item("Một ngày ở phố cổ", "https://a.vn/4"),
+            item(
+                "Robot thay người trong dây chuyền lắp ráp",
+                "https://a.vn/5",
+            ),
+        ];
+        let id = s.sources[0].id;
+        let n =
+            s.db.insert_articles(&crate::fetch::to_articles(id, items, 1_000_000))
+                .unwrap();
+        assert_eq!(n, 5);
+        s.reload_articles().unwrap();
         let counts = |p: usize| -> Vec<(String, usize)> {
             s.page_data()[p]
                 .panels
@@ -287,10 +268,9 @@ mod tests {
         assert!(main.contains(&("Kinh tế".into(), 2)));
         assert!(main.contains(&("Khác".into(), 1)));
         assert!(counts(1).contains(&("Tự động hoá".into(), 1)));
-        // Mở lại: không gieo thêm.
-        let db = s.db;
-        let s = State::load(db, 2_000_000).unwrap();
-        assert_eq!(s.articles.len(), 11);
+        // Mở lại: không gieo thêm nguồn.
+        let s = State::load(s.db, 2_000_000).unwrap();
+        assert_eq!((s.sources.len(), s.articles.len()), (2, 5));
     }
 
     #[test]

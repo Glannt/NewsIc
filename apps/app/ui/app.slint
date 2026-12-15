@@ -3,6 +3,7 @@
 
 import { Theme, ThemeMode, SurfaceStyle } from "theme.slint";
 import { Article, Track, Icon, IconButton, Surface, NavItem, SectionLabel, Placeholder, ArticleCard, Waveform, Choice, NewsList, ComingSoon } from "components.slint";
+import { LibraryView, QueuePopover } from "music.slint";
 import { PanelData, PageData, CategoryView } from "board.slint";
 import { SourceData, SettingsView } from "settings.slint";
 
@@ -70,8 +71,12 @@ export component MainWindow inherits Window {
     in property <Article> hero;
     in property <[Article]> articles;
     in property <[string]> playlists;
-    in property <Track> now-playing;
-    in property <[Track]> queue;
+    in-out property <Track> now-playing;
+    in-out property <[Track]> queue;
+    // Thư viện mẫu (P4 thay bằng dữ liệu thật); `library-current`: bài đang phát trong danh sách.
+    in property <[Track]> library;
+    in-out property <int> library-current: 0;
+    in-out property <bool> queue-open: false;
     in property <int> duration-secs: 225;
     in property <[PageData]> pages;
     in property <[SourceData]> sources;
@@ -85,6 +90,8 @@ export component MainWindow inherits Window {
     in-out property <int> retention-days: 30;
     in-out property <int> cleanup-hours: 24;
     in property <string> cleanup-status;
+    // Tải feed (T1).
+    in property <string> fetch-status;
 
     in-out property <int> nav: 0;
     // Trang trước khi mở cài đặt (nav 9), để nút "Quay lại" trở về.
@@ -107,6 +114,7 @@ export component MainWindow inherits Window {
     callback set-cleanup-hours(int);
     callback cleanup-now();
     // Rust gọi khi luồng dọn xong (lỗi rỗng nếu thành công).
+    callback feeds-fetched(string /* trạng thái hoặc lỗi */);
     callback cleanup-finished(string);
     callback start-drag();
     callback start-resize(int /* 0..7: N, NE, E, SE, S, SW, W, NW */);
@@ -367,8 +375,26 @@ export component MainWindow inherits Window {
             if root.nav == 1 : NewsList {
                 horizontal-stretch: 1;
                 items: root.recent;
+                status: root.fetch-status;
             }
-            if root.nav >= 3 && root.nav <= 7 : ComingSoon {
+            if root.nav == 3 : LibraryView {
+                horizontal-stretch: 1;
+                tracks: root.library;
+                current: root.library-current;
+                playing: root.playing;
+                progress: root.progress;
+                play(i) => {
+                    if root.library-current == i {
+                        root.playing = !root.playing;
+                    } else {
+                        root.library-current = i;
+                        root.now-playing = root.library[i];
+                        root.progress = 0;
+                        root.playing = true;
+                    }
+                }
+            }
+            if root.nav >= 4 && root.nav <= 7 : ComingSoon {
                 horizontal-stretch: 1;
                 text: "Thư viện nhạc, bài đã thích, thống kê và playlist làm ở giai đoạn 4 (P4).";
             }
@@ -450,7 +476,7 @@ export component MainWindow inherits Window {
             }
 
             // Đang phát + tiếp theo (ẩn ở trang chuyên mục để bảng tin rộng hơn)
-            if root.nav != 2 : Rectangle {
+            if root.nav != 2 && root.nav != 3 : Rectangle {
                 width: 280px;
                 background: Theme.panel;
                 Rectangle {
@@ -465,7 +491,7 @@ export component MainWindow inherits Window {
                     HorizontalLayout {
                         spacing: 12px;
                         Placeholder {
-                            tone: 1;
+                            tone: root.now-playing.tone;
                             icon: @image-url("icons/music.svg");
                             width: 56px;
                             height: 56px;
@@ -549,7 +575,7 @@ export component MainWindow inherits Window {
                     alignment: start;
                     Placeholder {
                         y: (parent.height - self.height) / 2;
-                        tone: 1;
+                        tone: root.now-playing.tone;
                         icon: @image-url("icons/music.svg");
                         width: 52px;
                         height: 52px;
@@ -615,14 +641,20 @@ export component MainWindow inherits Window {
                                 tint: root.repeat-mode == 0 ? Theme.muted : Theme.accent;
                                 clicked => { root.repeat-mode = mod(root.repeat-mode + 1, 3); }
                             }
-                            Text {
-                                x: 22px;
-                                y: 2px;
-                                visible: root.repeat-mode == 2;
-                                text: "1";
-                                color: Theme.accent;
-                                font-size: 10px;
-                                font-weight: 700;
+                            // Huy hiệu "1": lặp một bài; không có huy hiệu: lặp cả danh sách.
+                            if root.repeat-mode == 2 : Rectangle {
+                                x: 19px;
+                                y: 1px;
+                                width: 13px;
+                                height: 13px;
+                                border-radius: 6.5px;
+                                background: Theme.accent;
+                                Text {
+                                    text: "1";
+                                    color: Theme.on-accent;
+                                    font-size: 9px;
+                                    font-weight: 700;
+                                }
                             }
                         }
                     }
@@ -663,11 +695,25 @@ export component MainWindow inherits Window {
                     IconButton {
                         y: (parent.height - self.height) / 2;
                         icon: @image-url("icons/queue.svg");
-                        tint: Theme.muted;
+                        tint: root.queue-open ? Theme.accent : Theme.muted;
+                        clicked => { root.queue-open = !root.queue-open; }
                     }
                 }
             }
         }
+    }
+
+    // Hàng chờ: lớp phủ trong suốt (bấm ra ngoài thì đóng) và hộp nằm trên nút hàng chờ.
+    if root.queue-open : TouchArea {
+        clicked => { root.queue-open = false; }
+    }
+    if root.queue-open : QueuePopover {
+        x: root.width - self.width - 16px;
+        y: root.height - 84px - self.height - 8px;
+        now-playing: root.now-playing;
+        playing: root.playing;
+        queue <=> root.queue;
+        close => { root.queue-open = false; }
     }
 
     // Mép cửa sổ: kéo để đổi cỡ (không viền nên tự làm). Ẩn khi phóng to.

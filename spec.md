@@ -111,6 +111,8 @@ Lưới tin có 12 cột; bố cục lưu tự động sau mỗi lần kéo. App
 
 **Cửa sổ chính không viền:** app tự vẽ thanh tiêu đề (kéo để dời, nhấn đúp để phóng to, nút thu nhỏ / phóng to / đóng) và tự xử lý kéo mép để đổi cỡ, để nền phủ cả thanh tiêu đề, thanh bên và thanh nhạc. Xem `docs/adr/ADR-004-frameless-window.md`.
 
+**Giao diện nhạc (chủ dự án chốt 2026-12-15, dữ liệu mẫu tới giai đoạn 4):** trang "Thư viện" có hàng nút lọc bo tròn ở trên (Tất cả, Bài hát, Nghệ sĩ, Album, Playlist); mỗi bài một hàng: ảnh bìa, nút phát, nghệ sĩ, tên bài, thời điểm thêm, nhãn, sóng âm có tiến độ và độ dài; không có bình luận, lượt thích, chia sẻ, đăng lại, lượt nghe. Nút hàng chờ ở góc phải thanh nhạc mở hộp "Tiếp theo" (bài đang phát, danh sách chờ, nút Xoá, nút đóng; bấm ra ngoài thì đóng). Nút lặp xoay vòng: tắt → lặp cả danh sách → lặp một bài (có huy hiệu "1"). Hộp hàng chờ có công tắc "Tự phát bài liên quan": hiện mới là giao diện, cách chọn bài liên quan `PENDING_CONFIRMATION`.
+
 **Đọc bài trong app (chưa nằm trong phạm vi):** RSS chỉ có tiêu đề, ảnh, một câu tóm tắt và link (đã kiểm feed VnExpress ngày 2026-12-15). Thân bài VnExpress nằm sẵn trong HTML tĩnh nên lấy được bằng tải trang + `scraper` + ammonia, không cần WebView. Trang nào chỉ hiện nội dung bằng JavaScript thì xử lý như T10 (mở trình duyệt). Các báo khác: `PENDING_CONFIRMATION`, kiểm khi thêm nguồn.
 
 **Trạng thái cửa sổ:** lần đầu mở, cửa sổ chính có kích thước mặc định và nằm giữa màn hình chính. Khi đóng, app lưu rộng, cao, vị trí và trạng thái phóng to vào thư mục cấu hình của người dùng; lần sau khôi phục lại. Vị trí đã lưu nằm ngoài màn hình thì quay về giữa; kích thước bị kẹp theo màn hình, có kích thước tối thiểu. Đảo nhạc nhớ vị trí theo cách tương tự.

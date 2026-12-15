@@ -9,9 +9,14 @@ export struct Article {
     tone: int,
 }
 
+// Bài nhạc (mẫu cho tới giai đoạn 4). `tone` chọn màu ảnh bìa giữ chỗ.
 export struct Track {
     title: string,
     artist: string,
+    length: string,
+    tone: int,
+    tag: string,
+    added: string,
 }
 
 export component Icon inherits Image {
@@ -93,6 +98,7 @@ export component SectionLabel inherits Text {
 export component Placeholder inherits Rectangle {
     in property <int> tone;
     in property <image> icon: @image-url("icons/news.svg");
+    in property <length> icon-size: 32px;
     border-radius: 10px;
     clip: true;
     background: tone == 1
@@ -104,8 +110,8 @@ export component Placeholder inherits Rectangle {
                 : Theme.placeholder;
     Icon {
         source: root.icon;
-        width: 32px;
-        height: 32px;
+        width: root.icon-size;
+        height: root.icon-size;
         tint: root.tone == 0 ? Theme.muted : #FFFFFFCC;
     }
 }
@@ -199,16 +205,28 @@ export component Choice inherits Rectangle {
 // Trang "Tin mới": bài mới nhất, mỗi bài một hàng.
 export component NewsList inherits VerticalLayout {
     in property <[Article]> items;
+    // Trạng thái lần tải gần nhất ("Đang tải…", "Đã tải N bài mới").
+    in property <string> status;
     padding: 24px;
     spacing: 14px;
-    Text {
-        text: "Tin mới";
-        color: Theme.text;
-        font-size: 20px;
-        font-weight: 700;
+    HorizontalLayout {
+        spacing: 12px;
+        Text {
+            text: "Tin mới";
+            color: Theme.text;
+            font-size: 20px;
+            font-weight: 700;
+        }
+        Text {
+            text: root.status;
+            color: Theme.muted;
+            font-size: 13px;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
     }
     if root.items.length == 0 : Text {
-        text: "Chưa có bài nào. Thêm nguồn trong Cài đặt.";
+        text: "Chưa có bài nào. Thêm nguồn RSS trong Cài đặt.";
         color: Theme.muted;
     }
     Flickable {
