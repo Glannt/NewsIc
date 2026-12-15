@@ -1,5 +1,7 @@
 // Giao diện sáng/tối và 3 kiểu bề mặt (spec.md mục "Giao diện").
 
+import { Palette } from "std-widgets.slint";
+
 export enum SurfaceStyle {
     // Nền phẳng, thẻ nổi nhẹ bằng bóng đổ.
     flat,
@@ -10,8 +12,16 @@ export enum SurfaceStyle {
     mesh,
 }
 
+export enum ThemeMode {
+    light,
+    dark,
+    // Theo chế độ sáng/tối của hệ điều hành.
+    system,
+}
+
 export global Theme {
-    in-out property <bool> dark: false;
+    in-out property <ThemeMode> mode: ThemeMode.light;
+    out property <bool> dark: mode == ThemeMode.dark || (mode == ThemeMode.system && Palette.color-scheme == ColorScheme.dark);
     in-out property <SurfaceStyle> surface: SurfaceStyle.flat;
 
     // Charcoal / Slate Dark (#12151C – #181A20) và Warm Off-White / Paper Cream (#F8F6F1 – #FAF9F6).

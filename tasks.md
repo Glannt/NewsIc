@@ -20,6 +20,7 @@ Mỗi việc thử ghi kết quả thành một ADR trong `docs/adr/`.
 | P0-09 | Đóng gói 2 chương trình + ffmpeg (đề xuất cargo-packager): .msi/.exe, .AppImage/.deb | P0-01 | TODO |
 | P0-10 | Chốt các điểm còn mở trong `spec.md` (WebM/Opus, giấy phép Slint…) | — | TODO |
 | P0-11 | Cửa sổ chính bằng Slint theo mockup Newsic: sáng/tối, 3 kiểu bề mặt; đo RAM so với Blitz; bỏ Dioxus; linker `rust-lld` | P0-02 | IN_REVIEW (Windows xong, Linux chưa thử; ADR-003) |
+| P0-12 | Khung giao diện: trang cài đặt (mỗi mục một hàng), trang Chuyên mục nhiều trang có chevron và kéo thả, tab "Chỉnh màn hình" (sửa tiêu đề, đổi chủ đề khu), bộ phân loại chủ đề (T11) với dữ liệu mẫu | P0-11 | IN_REVIEW (Windows xong, chưa lưu bố cục: P1-01) |
 
 ## Giai đoạn 1 — Lấy tin (4–5 ngày)
 

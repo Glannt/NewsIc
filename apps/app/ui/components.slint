@@ -165,16 +165,30 @@ export component Waveform inherits HorizontalLayout {
 export component Choice inherits Rectangle {
     in property <string> label;
     in property <bool> selected;
+    // Biểu tượng tuỳ chọn bên trái chữ.
+    in property <image> icon;
     callback clicked();
     height: 32px;
     border-radius: 8px;
     border-width: 1px;
     border-color: selected ? Theme.accent : Theme.line;
     background: selected ? Theme.accent-soft : (ta.has-hover ? Theme.line : transparent);
-    Text {
-        text: root.label;
-        color: root.selected ? Theme.accent : Theme.text;
-        font-size: 13px;
+    HorizontalLayout {
+        alignment: center;
+        spacing: 6px;
+        if root.icon.width > 0 : Icon {
+            y: (parent.height - self.height) / 2;
+            source: root.icon;
+            width: 16px;
+            height: 16px;
+            tint: root.selected ? Theme.accent : Theme.text;
+        }
+        Text {
+            text: root.label;
+            color: root.selected ? Theme.accent : Theme.text;
+            font-size: 13px;
+            vertical-alignment: center;
+        }
     }
     ta := TouchArea {
         clicked => { root.clicked(); }
