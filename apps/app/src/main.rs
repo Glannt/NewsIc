@@ -5,6 +5,7 @@ mod board;
 mod cleanup;
 mod fetch;
 mod state;
+mod thumbs;
 mod window_state;
 
 use std::cell::RefCell;
@@ -35,6 +36,12 @@ fn db_path() -> Option<PathBuf> {
     let dirs = directories::ProjectDirs::from("", "", "Newsic")?;
     std::fs::create_dir_all(dirs.data_dir()).ok()?;
     Some(dirs.data_dir().join("newsic.db"))
+}
+
+/// Ảnh thu nhỏ trong thư mục cache của người dùng (`%LOCALAPPDATA%\Newsic\cache\thumbs`, `~/.cache/newsic/thumbs`).
+fn thumb_dir() -> Option<PathBuf> {
+    let dirs = directories::ProjectDirs::from("", "", "Newsic")?;
+    Some(dirs.cache_dir().join("thumbs"))
 }
 
 /// Kiểm tra link nguồn người dùng dán vào; trả tên hiển thị (tên miền).
@@ -413,11 +420,16 @@ fn run_cleanup(ui: &MainWindow, state: &Shared, path: Option<&PathBuf>, force: b
         .flatten()
         .and_then(|v| v.parse().ok());
     let t = now();
-    if !force && !cleanup::due(last, hours, t) {
+    if !force && !cleanup::due(last, i64::from(hours) * 3600, t) {
         return;
     }
+    let thumbs = st.thumb_dir.clone();
     let purge = move |db: &Db| -> storage::Result<usize> {
         let n = db.purge_articles(cleanup::cutoff(retention, t))?;
+        if let Some(dir) = &thumbs {
+            let secs = u64::try_from(cleanup::cutoff(retention, t)).unwrap_or(0);
+            thumbs::prune(dir, UNIX_EPOCH + Duration::from_secs(secs));
+        }
         db.compact()?;
         db.set_setting("cleanup.last_run", &t.to_string())?;
         db.set_setting("cleanup.last_removed", &n.to_string())?;
@@ -572,16 +584,20 @@ fn sample_music(ui: &MainWindow) {
 
 /// Tải feed trên luồng nền (`only`: một nguồn vừa thêm; `None`: mọi nguồn), xong thì gọi `feeds-fetched`.
 fn run_fetch(ui: &MainWindow, state: &Shared, path: Option<&PathBuf>, only: Option<i64>) {
-    let sources: Vec<storage::Source> = state
-        .borrow()
-        .sources
-        .iter()
-        .filter(|s| only.is_none_or(|id| s.id == id))
-        .cloned()
-        .collect();
+    let (sources, thumbs): (Vec<storage::Source>, _) = {
+        let st = state.borrow();
+        let sources = st
+            .sources
+            .iter()
+            .filter(|s| only.is_none_or(|id| s.id == id))
+            .cloned()
+            .collect();
+        (sources, st.thumb_dir.clone())
+    };
     if sources.is_empty() {
         return;
     }
+    state.borrow_mut().fetching += 1;
     ui.set_fetch_status("Đang tải tin…".into());
     let t = now();
     let message = |r: storage::Result<fetch::Outcome>| {
@@ -596,22 +612,96 @@ fn run_fetch(ui: &MainWindow, state: &Shared, path: Option<&PathBuf>, only: Opti
     };
     let weak = ui.as_weak();
     std::thread::spawn(move || {
-        let msg =
-            message(Db::open(&path).and_then(|mut db| fetch::fetch_all(&mut db, &sources, t)));
-        let _ = weak.upgrade_in_event_loop(move |ui| ui.invoke_feeds_fetched(msg.into()));
+        let notify = |msg: String| {
+            let _ = weak.upgrade_in_event_loop(move |ui| ui.invoke_feeds_fetched(msg.into()));
+        };
+        let mut db = match Db::open(&path) {
+            Ok(db) => db,
+            Err(e) => return notify(format!("Lỗi lưu bài: {e}")),
+        };
+        notify(message(fetch::fetch_all(&mut db, &sources, t)));
+        // Bài hiện trước; ảnh thu nhỏ làm sau rồi vẽ lại. Lỗi ở bước này chỉ làm thiếu ảnh nên bỏ qua.
+        if let Some(dir) = thumbs
+            && fetch::fill_thumbs(&db, &dir).unwrap_or(0) > 0
+        {
+            let _ = weak.upgrade_in_event_loop(|ui| ui.invoke_thumbs_ready());
+        }
     });
 }
 
-fn wire_fetch(ui: &MainWindow, state: &Shared) {
+/// Làm mới tin (T5): bằng tay (nút), theo chu kỳ 15 / 30 / 60 phút, và một lần lúc mở app.
+fn wire_fetch(ui: &MainWindow, state: &Shared, path: Option<&PathBuf>) -> slint::Timer {
+    ui.set_fetch_minutes(setting_i32(
+        &state.borrow().db,
+        "fetch.interval_min",
+        fetch::DEFAULT_MINUTES,
+        &fetch::MINUTES,
+    ));
     let (weak, st) = (ui.as_weak(), state.clone());
     ui.on_feeds_fetched(move |msg| {
         let Some(ui) = weak.upgrade() else { return };
         let mut st = st.borrow_mut();
+        st.fetching = st.fetching.saturating_sub(1);
+        report(
+            &ui,
+            "lưu giờ làm mới",
+            st.db.set_setting("fetch.last_run", &now().to_string()),
+        );
         report(&ui, "đọc bài", st.reload_articles());
         report(&ui, "đọc nguồn", st.reload_sources());
         ui.set_fetch_status(msg);
         refresh(&ui, &st);
     });
+    let (weak, st) = (ui.as_weak(), state.clone());
+    ui.on_thumbs_ready(move || {
+        if let Some(ui) = weak.upgrade() {
+            refresh(&ui, &st.borrow());
+        }
+    });
+    let (weak, st, p) = (ui.as_weak(), state.clone(), path.cloned());
+    ui.on_refresh_feeds(move || {
+        if let Some(ui) = weak.upgrade() {
+            run_fetch(&ui, &st, p.as_ref(), None);
+        }
+    });
+    let (weak, st) = (ui.as_weak(), state.clone());
+    ui.on_set_fetch_minutes(move |m| {
+        let Some(ui) = weak.upgrade() else { return };
+        if fetch::MINUTES.contains(&m) {
+            ui.set_fetch_minutes(m);
+            report(
+                &ui,
+                "lưu cài đặt",
+                st.borrow()
+                    .db
+                    .set_setting("fetch.interval_min", &m.to_string()),
+            );
+        }
+    });
+    run_fetch(ui, state, path, None);
+    let (weak, st, p) = (ui.as_weak(), state.clone(), path.cloned());
+    let timer = slint::Timer::default();
+    timer.start(
+        slint::TimerMode::Repeated,
+        Duration::from_secs(60),
+        move || {
+            let Some(ui) = weak.upgrade() else { return };
+            let last = {
+                let s = st.borrow();
+                if s.fetching > 0 {
+                    return;
+                }
+                s.db.setting("fetch.last_run")
+                    .ok()
+                    .flatten()
+                    .and_then(|v| v.parse().ok())
+            };
+            if cleanup::due(last, i64::from(ui.get_fetch_minutes()) * 60, now()) {
+                run_fetch(&ui, &st, p.as_ref(), None);
+            }
+        },
+    );
+    timer
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -634,6 +724,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     };
     let state: Shared = Rc::new(RefCell::new(State::load(db, now())?));
+    state.borrow_mut().thumb_dir = thumb_dir();
 
     // shortcut: trình phát dùng dữ liệu mẫu; nối với `player` qua IPC ở P0-07 / P4.
     ui.set_playlists(ModelRc::new(VecModel::from(
@@ -657,8 +748,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     wire_window(&ui, &state);
     wire_board(&ui, &state);
     wire_sources(&ui, &state, path.as_ref());
-    wire_fetch(&ui, &state);
-    run_fetch(&ui, &state, path.as_ref(), None);
+    let _fetch_timer = wire_fetch(&ui, &state, path.as_ref());
     let _cleanup_timer = wire_cleanup(&ui, &state, path.as_ref());
 
     ui.show()?;

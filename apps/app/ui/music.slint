@@ -196,26 +196,6 @@ export component LibraryView inherits VerticalLayout {
     }
 }
 
-component Toggle inherits Rectangle {
-    in-out property <bool> on;
-    width: 44px;
-    height: 24px;
-    border-radius: 12px;
-    background: on ? Theme.accent : Theme.line;
-    Rectangle {
-        x: root.on ? parent.width - self.width - 3px : 3px;
-        width: 18px;
-        height: 18px;
-        border-radius: 9px;
-        background: #FFFFFF;
-        animate x { duration: 120ms; }
-    }
-    TouchArea {
-        mouse-cursor: pointer;
-        clicked => { root.on = !root.on; }
-    }
-}
-
 component QueueRow inherits Rectangle {
     in property <Track> track;
     in property <bool> current;
@@ -290,9 +270,17 @@ export component QueuePopover inherits Rectangle {
     in property <Track> now-playing;
     in property <bool> playing;
     in-out property <[Track]> queue;
-    in-out property <bool> autoplay: true;
+    // Bật sau khung hình đầu để chạy hiệu ứng trượt lên + hiện dần (vị trí `y` do nơi đặt hộp tính theo `shown`).
+    out property <bool> shown: false;
     callback close();
     width: 380px;
+    opacity: root.shown ? 1 : 0;
+    animate opacity { duration: 220ms; easing: ease-out; }
+    Timer {
+        interval: 16ms;
+        running: !root.shown;
+        triggered => { root.shown = true; }
+    }
     height: min(520px, body.preferred-height);
     border-radius: 14px;
     background: Theme.bg-alt;
@@ -357,29 +345,6 @@ export component QueuePopover inherits Rectangle {
                     color: Theme.muted;
                     horizontal-alignment: center;
                 }
-            }
-        }
-        Rectangle { height: 1px; background: Theme.line; }
-        HorizontalLayout {
-            spacing: 12px;
-            VerticalLayout {
-                horizontal-stretch: 1;
-                spacing: 2px;
-                Text {
-                    text: "Tự phát bài liên quan";
-                    color: Theme.text;
-                    font-weight: 600;
-                }
-                Text {
-                    text: "Hết hàng chờ thì phát tiếp bài giống bài đang nghe.";
-                    color: Theme.muted;
-                    font-size: 12px;
-                    wrap: word-wrap;
-                }
-            }
-            Toggle {
-                y: (parent.height - self.height) / 2;
-                on <=> root.autoplay;
             }
         }
     }

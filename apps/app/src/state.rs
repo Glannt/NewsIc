@@ -1,5 +1,9 @@
 //! Dữ liệu của cửa sổ chính: bố cục, nguồn, bài; đọc/ghi qua `storage` (P1-01).
 
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::path::PathBuf;
+
 use news_core::topic::{Topic, classify};
 use slint::{ModelRc, SharedString, VecModel};
 use storage::{Db, Source, StoredPage, StoredPanel};
@@ -9,12 +13,20 @@ use crate::{Article, PageData, PanelData, SourceData, cleanup};
 
 /// Số bài nạp lên giao diện.
 const ARTICLE_LIMIT: u32 = 500;
+/// Số bài đầu danh sách có ảnh thu nhỏ (mỗi ảnh ~240 KB RAM sau khi giải mã).
+const THUMB_SHOWN: usize = 60;
 
 pub struct State {
     pub db: Db,
     pub pages: Vec<Page>,
     pub sources: Vec<Source>,
     pub articles: Vec<storage::Article>,
+    /// Thư mục ảnh thu nhỏ (`None`: không có thư mục cache, bài hiện không ảnh).
+    pub thumb_dir: Option<PathBuf>,
+    /// Ảnh thu nhỏ đã đọc, theo link ảnh gốc; chỉ giữ ảnh đọc được để ảnh tải sau vẫn hiện.
+    thumb_cache: RefCell<HashMap<String, slint::Image>>,
+    /// Số lượt tải feed đang chạy; lượt theo chu kỳ bỏ qua nếu còn lượt khác.
+    pub fetching: u32,
 }
 
 fn panel(topic: Topic, x: i32, y: i32, w: i32, h: i32) -> Panel {
@@ -128,6 +140,9 @@ impl State {
             pages: from_stored(db.layout()?),
             sources: db.sources()?,
             articles: Vec::new(),
+            thumb_dir: None,
+            thumb_cache: RefCell::default(),
+            fetching: 0,
             db,
         };
         s.reload_articles()?;
@@ -170,16 +185,47 @@ impl State {
             .collect()
     }
 
-    /// Bài cho trang chủ và "Tin mới", mới nhất trước.
+    fn thumb(&self, image_url: Option<&str>) -> slint::Image {
+        let (Some(url), Some(dir)) = (image_url, &self.thumb_dir) else {
+            return slint::Image::default();
+        };
+        let mut cache = self.thumb_cache.borrow_mut();
+        if let Some(img) = cache.get(url) {
+            return img.clone();
+        }
+        let Some(img) = crate::thumbs::load(&crate::thumbs::path_for(dir, url)) else {
+            return slint::Image::default();
+        };
+        cache.insert(url.to_owned(), img.clone());
+        img
+    }
+
+    /// Bài cho trang chủ và "Tin mới", mới nhất trước. Chỉ `THUMB_SHOWN` bài đầu có ảnh.
     pub fn article_data(&self, now: i64) -> Vec<Article> {
+        // Bỏ ảnh của bài đã trôi khỏi đầu danh sách để RAM không tăng theo thời gian.
+        let shown: std::collections::HashSet<&str> = self
+            .articles
+            .iter()
+            .take(THUMB_SHOWN)
+            .filter_map(|a| a.image.as_deref())
+            .collect();
+        self.thumb_cache
+            .borrow_mut()
+            .retain(|url, _| shown.contains(url.as_str()));
         self.articles
             .iter()
             .zip((1..=3).cycle())
-            .map(|(a, tone)| Article {
+            .enumerate()
+            .map(|(i, (a, tone))| Article {
                 title: a.title.as_str().into(),
                 category: topic_of(a).label().into(),
                 meta: cleanup::ago(a.published_at.unwrap_or(a.fetched_at), now).into(),
                 tone,
+                thumb: if i < THUMB_SHOWN {
+                    self.thumb(a.image.as_deref())
+                } else {
+                    slint::Image::default()
+                },
             })
             .collect()
     }
