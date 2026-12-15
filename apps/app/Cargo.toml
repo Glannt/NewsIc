@@ -1,0 +1,13 @@
+[package]
+name = "news-music"
+description = "Cửa sổ chính: tin tức và thư viện nhạc (Dioxus native / Blitz)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+dioxus.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,48 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+dist/
+
+coverage/
+
+# Rust
+target/
+
+# Local data (thư viện nhạc, DB của người dùng)
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.mp3
+*.m4a
+*.mp4
+*.wav
+*.ogg
+*.webm
+!tests/fixtures/**
+
+# ffmpeg binaries (tải khi build, không commit)
+binaries/
+
+# Logs / temp / test output
+*.log
+tmp/
+test-results/
+playwright-report/
+
+# Agent caches
+.claude/cache/
+.claude/worktrees/
+.claude/settings.local.json
+.superpowers/

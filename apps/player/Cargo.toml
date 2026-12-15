@@ -1,0 +1,13 @@
+[package]
+name = "news-music-player"
+description = "Tiến trình nền: phát nhạc, đảo nhạc, khay (Slint)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+slint.workspace = true
+
+[lints]
+workspace = true
