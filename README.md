@@ -1,17 +1,18 @@
 # news-music
 
-App desktop đọc tin và nghe nhạc, viết bằng Rust, không WebView (Windows, Linux). Xem `spec.md`, `docs/adr/ADR-001-ui-stack.md`.
+App desktop đọc tin và nghe nhạc, viết bằng Rust, không WebView (Windows, Linux). Xem `spec.md`, `docs/adr/ADR-001-ui-stack.md`, `docs/adr/ADR-003-slint-main-window.md`.
+
+Linker: `rust-lld` (đi kèm Rust, cấu hình ở `.cargo/config.toml`).
 
 ## Cấu trúc
 
-- `apps/app` → chương trình `news-music`: cửa sổ chính (Dioxus native / Blitz)
+- `apps/app` → chương trình `news-music`: cửa sổ chính (Slint, giao diện trong `apps/app/ui/`)
 - `apps/player` → chương trình `news-music-player`: phát nhạc, đảo nhạc, khay (Slint)
 - `crates/news-core`, `crates/music-core`, `crates/storage`, `crates/ipc`: lõi dùng chung
 
 ## Cần cài
 
 - Rust stable (edition 2024)
-- **Python 3** trong `PATH`, hoặc biến `PYTHON3` trỏ tới `python.exe`: build script của `stylo` (Blitz) cần nó
 - Linux: `pkg-config libfontconfig1-dev libxkbcommon-dev libwayland-dev libgtk-3-dev`
 
 ## Lệnh phát triển

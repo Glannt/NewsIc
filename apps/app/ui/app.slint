@@ -1,0 +1,584 @@
+// Cửa sổ chính (tiến trình `app`). Bố cục theo mockup Newsic: thanh trên, thanh bên trái,
+// nội dung tin ở giữa, "Đang phát" bên phải, thanh phát nhạc ở dưới.
+
+import { Theme, SurfaceStyle } from "theme.slint";
+import { Article, Track, Icon, IconButton, Surface, NavItem, SectionLabel, Placeholder, ArticleCard, Waveform, Choice } from "components.slint";
+
+export { Theme, SurfaceStyle, Article, Track }
+
+// Thanh kéo dùng cho tua bài và âm lượng.
+component Seek inherits Rectangle {
+    in-out property <float> value;
+    height: 16px;
+    Rectangle {
+        y: (parent.height - self.height) / 2;
+        height: 4px;
+        border-radius: 2px;
+        background: Theme.line;
+    }
+    Rectangle {
+        x: 0;
+        y: (parent.height - self.height) / 2;
+        width: root.width * root.value;
+        height: 4px;
+        border-radius: 2px;
+        background: Theme.accent;
+    }
+    Rectangle {
+        x: root.width * root.value - self.width / 2;
+        y: (parent.height - self.height) / 2;
+        width: 14px;
+        height: 14px;
+        border-radius: 7px;
+        background: Theme.accent;
+        border-width: 2px;
+        border-color: Theme.bg-alt;
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down {
+                root.value = clamp(self.mouse-x / root.width, 0, 1);
+            }
+        }
+        moved => {
+            if self.pressed {
+                root.value = clamp(self.mouse-x / root.width, 0, 1);
+            }
+        }
+    }
+}
+
+component Divider inherits Rectangle {
+    height: 1px;
+    background: Theme.line;
+}
+
+export component MainWindow inherits Window {
+    title: "Newsic";
+    preferred-width: 1280px;
+    preferred-height: 760px;
+    min-width: 1080px;
+    min-height: 660px;
+    background: Theme.bg;
+    default-font-size: 14px;
+
+    in property <Article> hero;
+    in property <[Article]> articles;
+    in property <[string]> playlists;
+    in property <Track> now-playing;
+    in property <[Track]> queue;
+    in property <int> duration-secs: 225;
+
+    in-out property <int> nav: 0;
+    in-out property <bool> playing: true;
+    in-out property <float> progress: 0.07;
+    in-out property <float> volume: 0.6;
+    // 0: tắt lặp, 1: lặp cả danh sách, 2: lặp một bài (N11).
+    in-out property <int> repeat-mode: 0;
+    in-out property <bool> shuffle: false;
+
+    callback open-article(Article);
+
+    function clock(secs: int) -> string {
+        let s = mod(secs, 60);
+        return floor(secs / 60) + ":" + (s < 10 ? "0" : "") + s;
+    }
+
+    // Nền cửa sổ + các vùng màu mềm cho kiểu frosted / mesh.
+    Rectangle {
+        background: Theme.backdrop;
+    }
+    Rectangle {
+        opacity: Theme.blob-opacity;
+        Rectangle {
+            x: parent.width * -0.1;
+            y: parent.height * -0.2;
+            width: 60%;
+            height: 80%;
+            background: @radial-gradient(circle, Theme.blob-a 0%, transparent 70%);
+        }
+        Rectangle {
+            x: parent.width * 0.55;
+            y: parent.height * 0.3;
+            width: 60%;
+            height: 90%;
+            background: @radial-gradient(circle, Theme.blob-b 0%, transparent 70%);
+        }
+        Rectangle {
+            x: parent.width * 0.25;
+            y: parent.height * 0.55;
+            width: 50%;
+            height: 70%;
+            background: @radial-gradient(circle, Theme.blob-c 0%, transparent 70%);
+        }
+    }
+
+    VerticalLayout {
+        // Thanh trên
+        Rectangle {
+            height: 64px;
+            background: Theme.panel;
+            HorizontalLayout {
+                padding-left: 20px;
+                padding-right: 16px;
+                spacing: 12px;
+                HorizontalLayout {
+                    width: 220px;
+                    spacing: 10px;
+                    alignment: start;
+                    Icon {
+                        y: (parent.height - self.height) / 2;
+                        source: @image-url("icons/news.svg");
+                        width: 24px;
+                        height: 24px;
+                    }
+                    Text {
+                        text: "Newsic";
+                        color: Theme.text;
+                        font-size: 20px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                }
+                Surface {
+                    y: (parent.height - self.height) / 2;
+                    height: 40px;
+                    max-width: 440px;
+                    radius: 10px;
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        spacing: 8px;
+                        Icon {
+                            y: (parent.height - self.height) / 2;
+                            source: @image-url("icons/search.svg");
+                            width: 18px;
+                            height: 18px;
+                            tint: Theme.muted;
+                        }
+                        Rectangle {
+                            search := TextInput {
+                                color: Theme.text;
+                                vertical-alignment: center;
+                                single-line: true;
+                            }
+                            Text {
+                                x: 0;
+                                visible: search.text == "";
+                                text: "Tìm tin tức, bài hát, playlist…";
+                                color: Theme.muted;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                IconButton {
+                    y: (parent.height - self.height) / 2;
+                    icon: Theme.dark ? @image-url("icons/sun.svg") : @image-url("icons/moon.svg");
+                    clicked => { Theme.dark = !Theme.dark; }
+                }
+                gear := IconButton {
+                    y: (parent.height - self.height) / 2;
+                    icon: @image-url("icons/sliders.svg");
+                    clicked => { settings.show(); }
+                }
+            }
+            Divider { y: parent.height - 1px; }
+        }
+
+        HorizontalLayout {
+            vertical-stretch: 1;
+
+            // Thanh bên trái
+            Rectangle {
+                width: 248px;
+                background: Theme.panel;
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 4px;
+                    SectionLabel { text: "TIN TỨC"; }
+                    NavItem {
+                        icon: @image-url("icons/news.svg");
+                        label: "Dành cho bạn";
+                        active: root.nav == 0;
+                        clicked => { root.nav = 0; }
+                    }
+                    NavItem {
+                        icon: @image-url("icons/flame.svg");
+                        label: "Tin mới";
+                        active: root.nav == 1;
+                        clicked => { root.nav = 1; }
+                    }
+                    NavItem {
+                        icon: @image-url("icons/grid.svg");
+                        label: "Khu vực tin";
+                        active: root.nav == 2;
+                        clicked => { root.nav = 2; }
+                    }
+                    Rectangle { height: 14px; }
+                    SectionLabel { text: "ÂM NHẠC"; }
+                    NavItem {
+                        icon: @image-url("icons/music.svg");
+                        label: "Thư viện";
+                        active: root.nav == 3;
+                        clicked => { root.nav = 3; }
+                    }
+                    NavItem {
+                        icon: @image-url("icons/heart.svg");
+                        label: "Bài đã thích";
+                        active: root.nav == 4;
+                        clicked => { root.nav = 4; }
+                    }
+                    NavItem {
+                        icon: @image-url("icons/clock.svg");
+                        label: "Nghe gần đây";
+                        active: root.nav == 5;
+                        clicked => { root.nav = 5; }
+                    }
+                    NavItem {
+                        icon: @image-url("icons/trending.svg");
+                        label: "Nghe nhiều nhất";
+                        active: root.nav == 6;
+                        clicked => { root.nav = 6; }
+                    }
+                    NavItem {
+                        icon: @image-url("icons/playlist.svg");
+                        label: "Playlist của tôi";
+                        active: root.nav == 7;
+                        clicked => { root.nav = 7; }
+                    }
+                    for name in root.playlists : HorizontalLayout {
+                        padding-left: 44px;
+                        height: 24px;
+                        Text {
+                            text: name;
+                            color: Theme.muted;
+                            font-size: 13px;
+                            vertical-alignment: center;
+                        }
+                    }
+                    Rectangle { vertical-stretch: 1; }
+                }
+                Rectangle {
+                    x: parent.width - 1px;
+                    width: 1px;
+                    background: Theme.line;
+                }
+            }
+
+            // Nội dung tin
+            VerticalLayout {
+                horizontal-stretch: 1;
+                padding: 24px;
+                spacing: 16px;
+                SectionLabel {
+                    text: "TIN NỔI BẬT HÔM NAY";
+                    font-size: 15px;
+                    color: Theme.text;
+                }
+                Surface {
+                    min-height: 200px;
+                    vertical-stretch: 3;
+                    HorizontalLayout {
+                        padding: 22px;
+                        spacing: 22px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 10px;
+                            alignment: start;
+                            Text {
+                                text: root.hero.title;
+                                color: Theme.text;
+                                font-size: 22px;
+                                font-weight: 700;
+                                wrap: word-wrap;
+                            }
+                            Text {
+                                text: "\{root.hero.minutes} phút đọc · \{root.hero.category}";
+                                color: Theme.muted;
+                            }
+                            Rectangle { height: 8px; }
+                            HorizontalLayout {
+                                alignment: start;
+                                Rectangle {
+                                    width: 112px;
+                                    height: 38px;
+                                    border-radius: 9px;
+                                    background: read-ta.has-hover ? Theme.accent.darker(10%) : Theme.accent;
+                                    Text {
+                                        text: "Đọc bài";
+                                        color: Theme.on-accent;
+                                        font-weight: 600;
+                                    }
+                                    read-ta := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => { root.open-article(root.hero); }
+                                    }
+                                }
+                            }
+                        }
+                        Placeholder {
+                            tone: root.hero.tone;
+                            width: 40%;
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    vertical-stretch: 2;
+                    min-height: 200px;
+                    spacing: 16px;
+                    for a in root.articles : ArticleCard {
+                        article: a;
+                        open => { root.open-article(a); }
+                    }
+                }
+            }
+
+            // Đang phát + tiếp theo
+            Rectangle {
+                width: 280px;
+                background: Theme.panel;
+                Rectangle {
+                    x: 0;
+                    width: 1px;
+                    background: Theme.line;
+                }
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 12px;
+                    SectionLabel { text: "ĐANG PHÁT"; }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        Placeholder {
+                            tone: 1;
+                            icon: @image-url("icons/music.svg");
+                            width: 56px;
+                            height: 56px;
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 2px;
+                            Text {
+                                text: root.now-playing.title;
+                                color: Theme.text;
+                                font-weight: 600;
+                                overflow: elide;
+                            }
+                            Text {
+                                text: root.now-playing.artist;
+                                color: Theme.muted;
+                                font-size: 12px;
+                                overflow: elide;
+                            }
+                        }
+                    }
+                    Waveform {
+                        height: 28px;
+                        color: root.playing ? Theme.accent : Theme.muted;
+                    }
+                    Divider { }
+                    SectionLabel { text: "TIẾP THEO"; }
+                    for t[i] in root.queue : HorizontalLayout {
+                        spacing: 10px;
+                        height: 30px;
+                        Text {
+                            width: 16px;
+                            text: "\{i + 1}.";
+                            color: Theme.muted;
+                            vertical-alignment: center;
+                        }
+                        Text {
+                            text: t.title;
+                            color: Theme.text;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                    }
+                    Rectangle { vertical-stretch: 1; }
+                }
+            }
+        }
+
+        // Thanh phát nhạc
+        Rectangle {
+            height: 84px;
+            background: Theme.panel;
+            Divider { y: 0; }
+            HorizontalLayout {
+                padding-left: 20px;
+                padding-right: 20px;
+                spacing: 16px;
+                HorizontalLayout {
+                    width: 260px;
+                    spacing: 12px;
+                    alignment: start;
+                    Placeholder {
+                        y: (parent.height - self.height) / 2;
+                        tone: 1;
+                        icon: @image-url("icons/music.svg");
+                        width: 52px;
+                        height: 52px;
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Text {
+                            text: root.now-playing.title;
+                            color: Theme.text;
+                            font-weight: 600;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: root.now-playing.artist;
+                            color: Theme.muted;
+                            font-size: 12px;
+                            overflow: elide;
+                        }
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 4px;
+                    HorizontalLayout {
+                        alignment: center;
+                        spacing: 14px;
+                        IconButton {
+                            y: (parent.height - self.height) / 2;
+                            icon: @image-url("icons/shuffle.svg");
+                            size: 32px;
+                            tint: root.shuffle ? Theme.accent : Theme.muted;
+                            clicked => { root.shuffle = !root.shuffle; }
+                        }
+                        IconButton {
+                            y: (parent.height - self.height) / 2;
+                            icon: @image-url("icons/prev.svg");
+                        }
+                        Rectangle {
+                            width: 42px;
+                            height: 42px;
+                            border-radius: 21px;
+                            background: play-ta.has-hover ? Theme.accent.darker(10%) : Theme.accent;
+                            Icon {
+                                source: root.playing ? @image-url("icons/pause.svg") : @image-url("icons/play.svg");
+                                tint: Theme.on-accent;
+                            }
+                            play-ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.playing = !root.playing; }
+                            }
+                        }
+                        IconButton {
+                            y: (parent.height - self.height) / 2;
+                            icon: @image-url("icons/next.svg");
+                        }
+                        Rectangle {
+                            width: 32px;
+                            height: 32px;
+                            IconButton {
+                                icon: @image-url("icons/repeat.svg");
+                                size: 32px;
+                                tint: root.repeat-mode == 0 ? Theme.muted : Theme.accent;
+                                clicked => { root.repeat-mode = mod(root.repeat-mode + 1, 3); }
+                            }
+                            Text {
+                                x: 22px;
+                                y: 2px;
+                                visible: root.repeat-mode == 2;
+                                text: "1";
+                                color: Theme.accent;
+                                font-size: 10px;
+                                font-weight: 700;
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Text {
+                            text: root.clock(root.progress * root.duration-secs);
+                            color: Theme.muted;
+                            font-size: 12px;
+                            vertical-alignment: center;
+                        }
+                        Seek {
+                            horizontal-stretch: 1;
+                            value <=> root.progress;
+                        }
+                        Text {
+                            text: root.clock(root.duration-secs);
+                            color: Theme.muted;
+                            font-size: 12px;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    width: 200px;
+                    spacing: 8px;
+                    alignment: end;
+                    Icon {
+                        y: (parent.height - self.height) / 2;
+                        source: @image-url("icons/volume.svg");
+                        tint: Theme.muted;
+                    }
+                    Seek {
+                        y: (parent.height - self.height) / 2;
+                        width: 110px;
+                        value <=> root.volume;
+                    }
+                    IconButton {
+                        y: (parent.height - self.height) / 2;
+                        icon: @image-url("icons/queue.svg");
+                        tint: Theme.muted;
+                    }
+                }
+            }
+        }
+    }
+
+    // Hộp cài đặt giao diện (bánh răng trên thanh trên).
+    settings := PopupWindow {
+        x: root.width - 300px;
+        y: 60px;
+        width: 280px;
+        close-policy: close-on-click-outside;
+        Surface {
+            background: Theme.bg-alt;
+            VerticalLayout {
+                padding: 16px;
+                spacing: 10px;
+                SectionLabel { text: "CHẾ ĐỘ MÀU"; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Choice {
+                        label: "Sáng";
+                        selected: !Theme.dark;
+                        clicked => { Theme.dark = false; }
+                    }
+                    Choice {
+                        label: "Tối";
+                        selected: Theme.dark;
+                        clicked => { Theme.dark = true; }
+                    }
+                }
+                SectionLabel { text: "KIỂU BỀ MẶT"; }
+                Choice {
+                    label: "Phẳng, nổi nhẹ";
+                    selected: Theme.surface == SurfaceStyle.flat;
+                    clicked => { Theme.surface = SurfaceStyle.flat; }
+                }
+                Choice {
+                    label: "Kính mờ trong suốt";
+                    selected: Theme.surface == SurfaceStyle.frosted;
+                    clicked => { Theme.surface = SurfaceStyle.frosted; }
+                }
+                Choice {
+                    label: "Gradient lưới mềm";
+                    selected: Theme.surface == SurfaceStyle.mesh;
+                    clicked => { Theme.surface = SurfaceStyle.mesh; }
+                }
+            }
+        }
+    }
+}

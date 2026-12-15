@@ -1,6 +1,6 @@
 # ADR-002: Kết quả thử Dioxus native (Blitz) cho cửa sổ chính (P0-02)
 
-- **Trạng thái:** Accepted về chức năng (Blitz vẽ và xử lý được lưới, bài báo). Bộ nhớ: chờ chủ dự án chốt (xem mục "Số đo bộ nhớ")
+- **Trạng thái:** Superseded by ADR-003: Blitz chạy được nhưng quá nặng bộ nhớ; cửa sổ chính chuyển sang Slint.
 - **Ngày thử:** 2026-12-15
 - **Phiên bản:** `dioxus` 0.7.10 (feature `native`), `dioxus-native` 0.7.10, `blitz-dom` 0.2.4
 - **Nền tảng đã thử:** Windows 11 (bản debug). Linux: **chưa thử** (`PENDING_CONFIRMATION`, chạy lại trên Linux X11 và Wayland trước P3-02).

@@ -1,6 +1,6 @@
 # ADR-001: Giao diện bằng Dioxus native (Blitz) + Slint, phát nhạc bằng Symphonia, không dùng WebView
 
-- **Trạng thái:** Accepted (chủ dự án chốt 2026-12-15)
+- **Trạng thái:** Accepted (chủ dự án chốt 2026-12-15). Phần cửa sổ chính Dioxus native bị thay bởi ADR-003 (Slint).
 - **Thay thế:** Tauri 2 + React + WebView (spec bản 2)
 
 ## Bối cảnh
