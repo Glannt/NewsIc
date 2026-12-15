@@ -16,6 +16,8 @@ paths:
 - Không làm việc nặng (mạng, giải mã, SQLite) trên luồng UI của Slint; chạy nền rồi đẩy kết quả về UI.
 
 ## UI
+- **Co giãn (spec "Giao diện co giãn"):** không gán cứng `px` trong component. Rộng/cao lấy từ layout (`*-stretch`, tỉ lệ theo cha, `min-*`/`max-*`). Khoảng cách, bo góc, cỡ chữ, cỡ biểu tượng lấy từ token trong global; số `px` chỉ được ghi ở nơi khai báo token, viền 1px, cỡ tối thiểu cửa sổ. Không dùng `phx`. Chữ dài thì `wrap` hoặc `overflow: elide`.
+- Mỗi màn hình mới hoặc sửa: chạy thử ở cỡ tối thiểu, 1280×760, phóng to 1920×1080 và tỉ lệ 150%; không tràn, đè hay cuộn ngang.
 - `apps/app` và `apps/player` (Slint): giao diện trong file `.slint` (`ui/`), logic trong Rust. Màu và kiểu bề mặt lấy từ global `Theme` (`apps/app/ui/theme.slint`), không hardcode màu trong component.
 - Chuỗi hiển thị tiếng Việt.
 
